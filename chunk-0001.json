@@ -491,7 +491,8 @@
     "commit": "885c3bfc13fc592319f9fc9c476a71c200e72ad2",
     "at": "2026-11-29T06:35:42.440Z",
     "source": "00a2cf54e2209d31c36d1195254614d9a815599e",
-    "code": "3n5"
+    "code": "3n5",
+    "deprecated": true
   },
   {
     "id": "92e754368e824ccaebef17262e964c735bf58bff4e89f1d0a3c13723e9a1bcf3",
