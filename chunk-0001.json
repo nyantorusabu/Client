@@ -476,7 +476,8 @@
     "commit": "98e7180e79977955f0456d2d02670928df9e3db8",
     "at": "2026-11-29T05:58:19.497Z",
     "source": "336b5073bfe7ae717ce356de74164ad83c8ecf38",
-    "code": "5hw"
+    "code": "5hw",
+    "deprecated": true
   },
   {
     "id": "8d2d981666d8d48994d6fe18bd40684b0e2f571a2b64ea54f723cb0814b38be5",
