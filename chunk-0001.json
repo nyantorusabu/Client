@@ -484,7 +484,8 @@
     "commit": "8404a89c8206d159d71a512be7464f9233774b9e",
     "at": "2026-11-29T06:09:23.493Z",
     "source": "fdc3671307a4c235fdecde6626d145ccea2b6309",
-    "code": "3io"
+    "code": "3io",
+    "deprecated": true
   },
   {
     "id": "922e7c12d5d68af4af99fad9baabd3cca5971d50333a99a6de482c4252039ee3",
