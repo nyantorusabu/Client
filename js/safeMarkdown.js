@@ -69,8 +69,17 @@ export function resolveStandaloneTagName(abbreviation) {
     return matches.length === 1 ? matches[0] : null;
 }
 
-const ATTACH_ELEMENT_PATTERN = /^\[([a-z]{1,6})=([^\]\s]{1,128}?)(?:\s*\/)?\]/;
-const ATTACH_ELEMENT_REGEX = /\[([a-z]{1,6})=([^\]\s]{1,128}?)(?:\s*\/)?\]/g;
+// アタッチメントIDはポスト内で定義される短い識別子で、システムが定義する。
+// ユーザーが決めるものではない。attach 要素の挿入はクイック挿入が基本で、
+// ID は挿入時にシステムが採番する。
+export const ATTACH_ID_MAX_LENGTH = 32;
+const ATTACH_ELEMENT_SOURCE = `\\[([a-z]{1,6})=([^\\]\\s]{1,${ATTACH_ID_MAX_LENGTH}}?)(?:\\s*\\/)?\\]`;
+const ATTACH_ELEMENT_PATTERN = new RegExp(`^${ATTACH_ELEMENT_SOURCE}`);
+const ATTACH_ELEMENT_REGEX = new RegExp(ATTACH_ELEMENT_SOURCE, 'g');
+
+export function createAttachElementRegex() {
+    return new RegExp(ATTACH_ELEMENT_SOURCE, 'g');
+}
 
 // 本文が参照しているアタッチメントのIDを、出現順に重複なく返す。
 export function findAttachReferences(content) {
@@ -316,6 +325,39 @@ function splitTableCells(line) {
     return line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
 }
 
+// 段落をアタッチメント要素の位置で分割する。コード内とエスケープされた要素は対象にしない。
+function splitParagraphAtAttachments(text) {
+    const parts = [];
+    let index = 0;
+    let textStart = 0;
+    while (index < text.length) {
+        const char = text[index];
+        if (char === '`') {
+            const close = text.indexOf('`', index + 1);
+            index = close === -1 ? index + 1 : close + 1;
+            continue;
+        }
+        if (char === '\\') {
+            index += 2;
+            continue;
+        }
+        if (char === '[') {
+            const match = ATTACH_ELEMENT_PATTERN.exec(text.slice(index));
+            if (match && resolveStandaloneTagName(match[1]) === 'attach') {
+                if (index > textStart) parts.push({ type: 'text', value: text.slice(textStart, index) });
+                parts.push({ type: 'attach', value: match[0] });
+                index += match[0].length;
+                textStart = index;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    if (parts.length === 0) return null;
+    if (textStart < text.length) parts.push({ type: 'text', value: text.slice(textStart) });
+    return parts;
+}
+
 /**
  * 生HTMLを一切許可しない、投稿・DM用の限定Markdown。
  * 許可記法:
@@ -363,8 +405,23 @@ export function renderLimitedMarkdown(
 
     const flushParagraph = () => {
         if (paragraphLines.length === 0) return;
-        output.push(`<p>${renderInline(paragraphLines.join('\n'))}</p>`);
+        const text = paragraphLines.join('\n');
         paragraphLines.length = 0;
+        // アタッチメントは本文と同じ行に置かず、段落から独立した行として出す。
+        const parts = renderAttachment && !editorSyntax ? splitParagraphAtAttachments(text) : null;
+        if (!parts) {
+            output.push(`<p>${renderInline(text)}</p>`);
+            return;
+        }
+        for (const part of parts) {
+            if (part.type === 'attach') {
+                output.push(renderInline(part.value));
+                continue;
+            }
+            const trimmed = part.value.replace(/^\n+|\n+$/g, '');
+            if (trimmed.trim() === '') continue;
+            output.push(`<p>${renderInline(trimmed)}</p>`);
+        }
     };
 
     for (let index = 0; index < lines.length;) {
@@ -551,4 +608,105 @@ export function renderLimitedMarkdown(
         result = result.replaceAll(`${prefix}${index}\uE001`, `${renderSyntax('\\')}${escapeHtml(character)}`);
     });
     return result;
+}
+
+// Tip は本文の Box の外のレイヤーに出す。本文の幅や高さで切らず、全文を表示する。
+// バブル要素は文面の保持だけに使い、表示はこのレイヤーが担う。
+let tipLayerElement = null;
+let tipLayerAnchor = null;
+let tipLayerSticky = false;
+let tipLayerListenersReady = false;
+
+function tipPageZoom() {
+    const root = document.documentElement;
+    const width = root?.offsetWidth || 0;
+    return width > 0 ? root.getBoundingClientRect().width / width : 1;
+}
+
+function hideTipLayer() {
+    tipLayerAnchor = null;
+    tipLayerSticky = false;
+    if (tipLayerElement) tipLayerElement.classList.remove('is-visible');
+}
+
+// sticky はタップで出した表示。ホバーの出入りでは消さない。
+function showTipLayer(anchor, sticky = false) {
+    const bubble = anchor.querySelector('.markdown-tip-bubble, .nyarkdown-tip-bubble');
+    const text = bubble?.textContent || '';
+    if (!text) return;
+    ensureTipLayer();
+    if (!tipLayerElement) return;
+    tipLayerAnchor = anchor;
+    tipLayerSticky = sticky;
+    tipLayerElement.textContent = text;
+    tipLayerElement.classList.add('is-visible');
+    const zoom = tipPageZoom();
+    const rect = anchor.getBoundingClientRect();
+    const layerWidth = tipLayerElement.offsetWidth;
+    const layerHeight = tipLayerElement.offsetHeight;
+    let left = rect.left + rect.width / 2 - layerWidth / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - layerWidth - 8));
+    let top = rect.top - layerHeight - 6;
+    if (top < 8) top = rect.bottom + 6;
+    tipLayerElement.style.left = `${left / zoom}px`;
+    tipLayerElement.style.top = `${top / zoom}px`;
+}
+
+function findTipAnchor(target) {
+    return target instanceof Element ? target.closest('.markdown-tip, .nyarkdown-tip') : null;
+}
+
+function ensureTipLayer() {
+    if (typeof document === 'undefined') return;
+    if (!tipLayerElement) {
+        tipLayerElement = document.createElement('div');
+        tipLayerElement.className = 'markdown-tip-layer';
+        document.body.appendChild(tipLayerElement);
+    }
+    if (tipLayerListenersReady) return;
+    tipLayerListenersReady = true;
+    document.addEventListener('mouseover', (event) => {
+        const anchor = findTipAnchor(event.target);
+        if (anchor) {
+            if (anchor !== tipLayerAnchor) showTipLayer(anchor);
+        } else if (!tipLayerSticky && tipLayerAnchor && !tipLayerAnchor.contains(event.relatedTarget)) {
+            hideTipLayer();
+        }
+    });
+    document.addEventListener('mouseout', (event) => {
+        if (tipLayerSticky) return;
+        if (tipLayerAnchor && tipLayerAnchor.contains(event.target) && !tipLayerAnchor.contains(event.relatedTarget)) {
+            hideTipLayer();
+        }
+    });
+    document.addEventListener('focusin', (event) => {
+        const anchor = findTipAnchor(event.target);
+        if (anchor) showTipLayer(anchor);
+    });
+    document.addEventListener('focusout', (event) => {
+        if (tipLayerAnchor && !tipLayerAnchor.contains(event.relatedTarget)) hideTipLayer();
+    });
+    // タップで Tip を出し、そのタップはポスト側の処理へ伝えない。
+    document.addEventListener('click', (event) => {
+        const anchor = findTipAnchor(event.target);
+        if (!anchor) return;
+        if (anchor.closest('.markdown-content-editor')) return;
+        if (event.target.closest('a, button')) return;
+        event.stopPropagation();
+        showTipLayer(anchor, true);
+    }, true);
+    document.addEventListener('pointerdown', (event) => {
+        if (tipLayerAnchor && !findTipAnchor(event.target)) hideTipLayer();
+    }, true);
+    window.addEventListener('scroll', hideTipLayer, { capture: true, passive: true });
+    window.addEventListener('resize', hideTipLayer);
+    window.addEventListener('hashchange', hideTipLayer);
+}
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => ensureTipLayer(), { once: true });
+    } else {
+        ensureTipLayer();
+    }
 }
