@@ -77,7 +77,7 @@ export async function loadMyHubEmojiSets({ query = '' } = {}) {
     const params = {};
     const q = String(query || '').trim();
     if (q) params.q = q;
-    const data = await client().request('GET', '/hub/me/emoji-sets', { query: params });
+    const data = await client().request('GET', '/hub/me/emoji', { query: params });
     const sets = Array.isArray(data?.sets) ? data.sets : [];
     mergeHubEmojiSets(sets);
     return sets;
@@ -87,7 +87,27 @@ export async function loadMyHubThemes({ query = '' } = {}) {
     const params = {};
     const q = String(query || '').trim();
     if (q) params.q = q;
-    const data = await client().request('GET', '/hub/me/themes', { query: params });
+    const data = await client().request('GET', '/hub/me/theme', { query: params });
+    const themes = Array.isArray(data?.themes) ? data.themes : [];
+    mergeHubThemes(themes);
+    return themes;
+}
+
+export async function loadLikedHubEmojiSets({ query = '' } = {}) {
+    const params = {};
+    const q = String(query || '').trim();
+    if (q) params.q = q;
+    const data = await client().request('GET', '/hub/me/emoji/liked', { query: params });
+    const sets = Array.isArray(data?.sets) ? data.sets : [];
+    mergeHubEmojiSets(sets);
+    return sets;
+}
+
+export async function loadLikedHubThemes({ query = '' } = {}) {
+    const params = {};
+    const q = String(query || '').trim();
+    if (q) params.q = q;
+    const data = await client().request('GET', '/hub/me/theme/liked', { query: params });
     const themes = Array.isArray(data?.themes) ? data.themes : [];
     mergeHubThemes(themes);
     return themes;
