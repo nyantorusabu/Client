@@ -35,14 +35,25 @@ import {
     handleBlockMenuToggle,
     openReplyControlModal,
 } from './modules/posts.js';
-import {
-    openDmEditModal,
-    openDmManageModal,
-    handleDeleteDmMessage,
-    positionDmMessageMenu,
-    closeDmMessageMenusOnScroll,
-} from './modules/dm.js';
-import { getNotificationTargetHash, deleteNotificationItem } from './modules/notifications.js';
+// DM の操作は DM 画面でだけ必要なため、使う時点で読み込む。
+// 表示中の DM メニューは positionDmMessageMenu でだけ開くので、
+// 読み込み済みのときだけスクロールで閉じる処理へ渡せば足りる。
+let dmModule = null;
+const loadDmModule = async () => {
+    dmModule = await import('./modules/dm.js');
+    return dmModule;
+};
+const openDmEditModal = async (...args) => (await loadDmModule()).openDmEditModal(...args);
+const openDmManageModal = async (...args) => (await loadDmModule()).openDmManageModal(...args);
+const handleDeleteDmMessage = async (...args) => (await loadDmModule()).handleDeleteDmMessage(...args);
+const positionDmMessageMenu = async (...args) => (await loadDmModule()).positionDmMessageMenu(...args);
+const downloadDmAttachment = async (...args) => (await loadDmModule()).downloadDmAttachment(...args);
+const loadDmEncryptedMedia = async (...args) => (await loadDmModule()).loadDmEncryptedMedia(...args);
+// 通知の表示まわりは通知画面か通知の操作でだけ必要なため、使う時点で読み込む。
+const deleteNotificationItem = async (...args) =>
+    (await import('./modules/notifications.js')).deleteNotificationItem(...args);
+const getNotificationTargetHash = async (...args) =>
+    (await import('./modules/notifications.js')).getNotificationTargetHash(...args);
 import { ROUTES } from './routeTable.js';
 import { updateNavAndSidebars } from './modules/sidebar.js';
 import { beginScrollRouteTransition, saveScrollPosition, scrollActiveScreenToTop } from './modules/scroll.js';
@@ -186,7 +197,7 @@ export function setupGlobalEventListeners() {
     // ---- Click handler ----
     document.addEventListener('click', handleGlobalClick);
     document.addEventListener('scroll', (event) => {
-        closeDmMessageMenusOnScroll(event.target);
+        dmModule?.closeDmMessageMenusOnScroll(event.target);
     }, true);
     document.addEventListener('dblclick', (event) => {
         const target = event.target;
@@ -329,6 +340,7 @@ function handleGlobalClick(e) {
     const hashLink = target.closest('a[href^="#"]');
     const isPlainHashNavigation =
         hashLink &&
+        !hashLink.hasAttribute('data-action') &&
         e.button === 0 &&
         !e.metaKey &&
         !e.ctrlKey &&
@@ -439,11 +451,26 @@ function handleGlobalClick(e) {
         if (downloadKey) {
             e.preventDefault();
             e.stopPropagation();
-            downloadUserFile(
-                downloadKey,
-                String(actionTarget.dataset.name || t('post.attachment_fallback')).slice(0, 255),
-            );
+            if (actionTarget.dataset.e2eKv) {
+                void downloadDmAttachment(
+                    actionTarget.dataset.dmId,
+                    downloadKey,
+                    actionTarget.dataset.e2eKv,
+                );
+            } else {
+                downloadUserFile(
+                    downloadKey,
+                    String(actionTarget.dataset.name || t('post.attachment_fallback')).slice(0, 255),
+                );
+            }
         }
+        return;
+    }
+
+    if (action === 'load-dm-media') {
+        e.preventDefault();
+        e.stopPropagation();
+        void loadDmEncryptedMedia(actionTarget);
         return;
     }
 
@@ -543,7 +570,7 @@ function handleGlobalClick(e) {
             });
             if (!isCurrentlyVisible) {
                 if (menuButton.classList.contains('dm-message-menu-btn')) {
-                    positionDmMessageMenu(menuToToggle, menuButton);
+                    void positionDmMessageMenu(menuToToggle, menuButton);
                 } else {
                     adjustPostMenuPosition(menuToToggle, menuButton);
                 }
@@ -813,7 +840,9 @@ function handleGlobalClick(e) {
                     return;
                 }
             }
-            window.location.hash = getNotificationTargetHash(notification);
+            void getNotificationTargetHash(notification).then((hash) => {
+                window.location.hash = hash;
+            });
         }
         return;
     }
