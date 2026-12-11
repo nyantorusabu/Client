@@ -180,7 +180,7 @@
     "js/modules/pollModal.js": "96f805e96a0994691eeb4f0a654966968ac895abc307500c2f22e26c5dbcf1c1",
     "js/modules/pollView.js": "e49e38f045fb85708c3dce05d94afa6bd6fd367ca8788674c326ef4cf4092449",
     "js/modules/postActions.js": "b98236b40c17a74d98a1eeffdcc5de5fdc3ad44149706ab08e1e9112d5ee941a",
-    "js/modules/posts.js": "33461b72463f13a3177bd5804dd14caf5121b9290efda93dadc9a4f8d0a7bcb0",
+    "js/modules/posts.js": "44dba345d81433d995bdebd985b471ca3ab8c33cc1f69cb9370d6f7fb641e479",
     "js/modules/presence.js": "d2d75bcb04095f8e600bc44a0634a64961e539b954186b8a3e67ba0a150b8bc9",
     "js/modules/pullToRefresh.js": "71e243446dd12e17b2e02b221785999d788970cf8835ba9fa039a0ed246ddbc3",
     "js/modules/pwa.js": "417eb3bd6a67c76769d0f5248a6086ca7f8caf743e8efaf05be20d9f363a1e6e",
