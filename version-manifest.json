@@ -3,7 +3,7 @@
     ".gitignore": "26bd187a2e50b09fc726165a50a2db682722326cbf7c12aaec621431e6a4b6c9",
     "AGENTS.md": "322bbd8a957e4add63fb6fe75173c96b2e1fd5f426934958191067923d92f6d0",
     "LICENSE": "d45752f0e1dd91247e205dd3ddc9e22ba61d4c7e410656830e49c6c36ab0157e",
-    "bootstrap.js": "71c3bb69cc7f41b92357b54811d56d6c69c9c266a47ed4aa8c1cabf41107633d",
+    "bootstrap.js": "669281ae6b1e92a55d8446ca714922703b536918a4dc7c76d1ebd19eb8af7cef",
     "config.js": "d572d8a5024416bc2fa5a2e38ceb899a4bc07782a874e06bb73b5049549c134d",
     "css/adaptive.css": "6103aedf7a9f1683c393141e6647e0eda4daa17fce3385d616828a4b3c481cef",
     "css/advancedTheme.css": "ee35e0adc2a1dcea79d8892e8427ef31e1d1f7f8c81c00bb6ec118b743964cdd",
@@ -280,7 +280,7 @@
     "nap_modules/nyaitter/nyarkdown/version-manifest.json": "19f95b96695a9b49ea6243b917ac63dd9a905cbe53829e5ce178aa4e190279a8",
     "pwa-icon-192.png": "7f02fd021a45c4d1422de756544c87247ebc3d8848815eb71e0425e741bba67e",
     "pwa-icon-512.png": "d5ae8afadd91511f9b2ae95369443536e78c82dae776115027a89240ca66867a",
-    "sw.js": "06acf96f2eaa13fc10fcbafb099d5e39114e0c0c7d92a591c2fec857ca7c664c"
+    "sw.js": "4693927822e6002cd6ff30a3525d395df1a18f3ce86220972e232634378ececa"
   },
   "libraries": {},
   "externals": {
