@@ -16,24 +16,24 @@ import {
 } from '../state.js';
 import {
     cacheUser,
-    getUserPageCache,
     invalidateTimelinePageCache,
     invalidateDmCaches,
     userIdListIncludes,
     isCurrentUserProfile,
     normalizePostId,
+    invalidateUserProfilePageCaches,
 } from '../modules/cache.js';
+import { getUserPageCache } from '../modules/auxiliaryCaches.js';
 import {
     getProfilePostPageCache,
     invalidateProfileTabPageCache,
-    invalidateUserProfilePageCaches,
 } from '../modules/profilePageCache.js';
 import {
     ensureMentionedUsersCached,
-    updateFollowButtonState,
     renderPost,
     finalizePostSizes,
 } from '../modules/posts.js';
+import { updateFollowButtonState } from '../modules/postActions.js';
 // DMと管理者向けの操作は、押された時点で読み込む。
 const handleDmButtonClick = async (...args) =>
     (await import('../modules/dm.js')).handleDmButtonClick(...args);

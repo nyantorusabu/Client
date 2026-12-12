@@ -540,45 +540,6 @@ export function savePostPageCache(pageCache, pageNumber, payload) {
     persistPageCaches();
 }
 
-export function getAuxiliaryPostPageCache(scope, targetId) {
-    const userScope = getCurrentUser()?.id ?? 'guest';
-    const pageKey = `${userScope}:${scope}:${targetId}`;
-    if (!auxiliaryPostPageCaches.has(pageKey)) {
-        const created = { pages: new Map() };
-        pageCacheType.set(created, 'auxiliary');
-        auxiliaryPostPageCaches.set(pageKey, created);
-        trimPageCacheMap(
-            auxiliaryPostPageCaches,
-            MAX_AUXILIARY_PAGE_CACHES,
-        );
-    }
-    return auxiliaryPostPageCaches.get(pageKey);
-}
-
-export function getUserPageCache(scope, query = '') {
-    const userScope = getCurrentUser()?.id ?? 'guest';
-    const pageKey = `${userScope}:${scope}:${query}`;
-    if (!userPageCaches.has(pageKey)) {
-        const created = { pages: new Map() };
-        pageCacheType.set(created, 'user');
-        userPageCaches.set(pageKey, created);
-        trimPageCacheMap(userPageCaches, MAX_AUXILIARY_PAGE_CACHES);
-    }
-    return userPageCaches.get(pageKey);
-}
-
-export function getScreenDataCache(key) {
-    return screenDataCaches.get(key);
-}
-
-export function setScreenDataCache(key, value) {
-    cacheIndexState.dirty = true;
-    flagPersistType('screen');
-    screenDataCaches.set(key, value);
-    trimPageCacheMap(screenDataCaches, MAX_SCREEN_DATA_CACHES);
-    persistPageCaches();
-}
-
 export function deleteScreenDataCache(key) {
     if (screenDataCaches.delete(key)) {
         flagPersistType('screen');
@@ -653,6 +614,25 @@ export function invalidateTimelinePageCache() {
     }
     flagPersistType('timeline');
     persistPageCaches();
+}
+
+export function invalidateUserProfilePageCaches(userId) {
+    const normalizedUserId = Number(userId);
+    if (!Number.isInteger(normalizedUserId) || normalizedUserId < 0)
+        return;
+
+    let changed = false;
+    for (const key of profilePostPageCaches.keys()) {
+        if (key.includes(`:profile:${normalizedUserId}:`)) {
+            profilePostPageCaches.delete(key);
+            changed = true;
+        }
+    }
+
+    if (changed) {
+        flagPersistType('profile');
+        persistPageCaches();
+    }
 }
 
 // 戻る・進む以外の画面移動では、移動先の画面のキャッシュを破棄して
