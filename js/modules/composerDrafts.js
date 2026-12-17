@@ -314,6 +314,8 @@ function positionPostDraftsMenu(menu, button) {
     const right = left + (viewport?.width || window.innerWidth) - margin * 2;
     const bottom = top + (viewport?.height || window.innerHeight) - margin * 2;
     const anchor = button.getBoundingClientRect();
+    if (anchor.bottom <= top - margin || anchor.top >= bottom + margin
+        || anchor.right <= left - margin || anchor.left >= right + margin) return false;
     const above = Math.max(0, anchor.top - gap - top);
     const below = Math.max(0, bottom - anchor.bottom - gap);
     menu.style.setProperty('--draft-menu-width', `${Math.max(0, right - left)}px`);
@@ -324,6 +326,7 @@ function positionPostDraftsMenu(menu, button) {
     const y = placeAbove ? anchor.top - gap - menu.offsetHeight : anchor.bottom + gap;
     menu.style.top = `${Math.max(top, Math.min(y, bottom - menu.offsetHeight))}px`;
     menu.style.left = `${Math.max(left, Math.min(anchor.right - menu.offsetWidth, right - menu.offsetWidth))}px`;
+    return true;
 }
 
 export function openPostDraftsMenu(container, { keyboard = false } = {}) {
@@ -361,7 +364,7 @@ export function openPostDraftsMenu(container, { keyboard = false } = {}) {
             closePostDraftsMenu(container);
             return;
         }
-        positionPostDraftsMenu(menu, button);
+        if (!positionPostDraftsMenu(menu, button)) closePostDraftsMenu(container);
     };
     const schedule = () => {
         if (frame === null) frame = requestAnimationFrame(update);
@@ -396,7 +399,7 @@ export function openPostDraftsMenu(container, { keyboard = false } = {}) {
         observer.disconnect();
     }, { once: true });
     update();
-    if (keyboard) menu.querySelector('button')?.focus({ preventScroll: true });
+    if (keyboard && activeDraftMenu?.container === container) menu.querySelector('button')?.focus({ preventScroll: true });
 }
 
 async function restorePostDraft(container, draftId) {

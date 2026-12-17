@@ -53,7 +53,7 @@ function handleDockScrollGuard(event) {
     if (!dockComposerOpen || event.defaultPrevented) return;
     const nav = document.getElementById('left-nav');
     const target = event.target;
-    const insideDock = nav?.contains(target);
+    const insideDock = target instanceof Node && nav?.contains(target);
     const draftsMenu = target?.closest?.('.post-drafts-menu[data-draft-scope="dock"]');
     const scroller = insideDock ? findDockScroller(target, nav)
         : draftsMenu ? findDockScroller(target, draftsMenu.parentElement) : null;
