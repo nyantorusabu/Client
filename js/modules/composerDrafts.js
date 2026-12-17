@@ -358,13 +358,22 @@ export function openPostDraftsMenu(container, { keyboard = false } = {}) {
     button.setAttribute('aria-expanded', 'true');
 
     let frame = null;
+    let anchorWasOutside = false;
     const update = () => {
         frame = null;
         if (!button.isConnected || button.closest('[inert]') || !button.getClientRects().length) {
             closePostDraftsMenu(container);
             return;
         }
-        if (!positionPostDraftsMenu(menu, button)) closePostDraftsMenu(container);
+        if (positionPostDraftsMenu(menu, button)) {
+            anchorWasOutside = false;
+        } else if (anchorWasOutside) {
+            closePostDraftsMenu(container);
+        } else {
+            // キーボードのビューポートとドックの位置は同じフレームに変わるとは限らない。
+            anchorWasOutside = true;
+            schedule();
+        }
     };
     const schedule = () => {
         if (frame === null) frame = requestAnimationFrame(update);
@@ -383,7 +392,7 @@ export function openPostDraftsMenu(container, { keyboard = false } = {}) {
     }, { capture: true, signal });
     window.addEventListener('hashchange', dismiss, { signal });
     window.addEventListener('resize', schedule, { signal });
-    const formSurface = button.closest('.modal-content, .modern-dock-composer, #main-screen');
+    const formSurface = button.closest('.modal-content, #left-nav, #main-screen');
     formSurface?.addEventListener('transitionend', schedule, { signal });
     formSurface?.addEventListener('animationend', schedule, { signal });
     document.addEventListener('scroll', (event) => {
@@ -394,9 +403,13 @@ export function openPostDraftsMenu(container, { keyboard = false } = {}) {
     const observer = new ResizeObserver(schedule);
     observer.observe(button);
     observer.observe(container.querySelector('.post-form'));
+    const dock = menu.dataset.draftScope === 'dock' ? button.closest('#left-nav') : null;
+    const dockOffsetObserver = dock ? new MutationObserver(schedule) : null;
+    dockOffsetObserver?.observe(dock, { attributes: true, attributeFilter: ['style'] });
     signal.addEventListener('abort', () => {
         if (frame !== null) cancelAnimationFrame(frame);
         observer.disconnect();
+        dockOffsetObserver?.disconnect();
     }, { once: true });
     update();
     if (keyboard && activeDraftMenu?.container === container) menu.querySelector('button')?.focus({ preventScroll: true });
