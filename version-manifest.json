@@ -212,7 +212,7 @@
     "js/modules/nyarkdownSpecial.js": "30ac90b0d6e181a9c5f92f3b73a1cceb9a31bebacf121c1ea65a1bc51ba44f35",
     "js/modules/pagination.js": "a7cdc3a98b13ece014a21d64c9aa52ae73dbdbeb7581bd5202e2cabdd2863ce4",
     "js/modules/pollModal.js": "96f805e96a0994691eeb4f0a654966968ac895abc307500c2f22e26c5dbcf1c1",
-    "js/modules/pollView.js": "e49e38f045fb85708c3dce05d94afa6bd6fd367ca8788674c326ef4cf4092449",
+    "js/modules/pollView.js": "30d24e8586ef939ab003ce70dfbae4789cd24968b68697884413c4cfde1ae86a",
     "js/modules/postActions.js": "db298ba5c816d37ad52c4e7862e78876cf5e1db718681d7e3818ebec46ba3f83",
     "js/modules/postAttachments.js": "d3a6806be345149d03e754d57c6cd751c89f2475d3de55a199bdf1d93051ee7a",
     "js/modules/postMenu.js": "37e150345f941a686c71ccba4d97efa936ab361a611d69ae3167481fd9c3ef82",
