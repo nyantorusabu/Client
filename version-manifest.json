@@ -191,7 +191,7 @@
     "js/modules/dmPaging.js": "0ad0e0f9c0190eb1803eba1fc41b97444b548301b24b3e9465861606c10a3307",
     "js/modules/dmRooms.js": "f8788f573a2d4674ab297f507395a93f547769263cef93c9fd9308a08d5f2905",
     "js/modules/dmText.js": "8f05e56a41fc6dab697eb0d0227551a7c3f2f67e2bbbd7843405a06db9a531c1",
-    "js/modules/dmTyping.js": "1aef0c3184b113696b35b087364a62937799e5b9de0dc69164d4ea507bb13239",
+    "js/modules/dmTyping.js": "7176cd42c6e1e72fa65bb4da5ee2d79c4932c40ecf17f4b78177f3ee8e71fb06",
     "js/modules/dmUnread.js": "c3163b60d3a45ed4c5f5508e8a6de1abbb27e6afd3231ba52b41d5436352b25e",
     "js/modules/dockGestures.js": "7a7d232dce37cb4bd25f8659d08ef26f225c84b54cdfc8ff30bbf6ed17944281",
     "js/modules/dockKeyboard.js": "9e9c942308cd3383f1aa649fcfe4834b942c4d145a6d4ac8da207b1b305e95d3",
@@ -361,7 +361,7 @@
     "pwa-icon-192.png": "7f02fd021a45c4d1422de756544c87247ebc3d8848815eb71e0425e741bba67e",
     "pwa-icon-512.png": "d5ae8afadd91511f9b2ae95369443536e78c82dae776115027a89240ca66867a",
     "sw.js": "12617144e2e595a522ddd7bcb70342f12d83987642e2f2b0866fab6af97be8ee",
-    "tests/dm-typing.test.mjs": "21dcec0ecb9c34cf96fa52f9a65a6bd58d588749f64df91cbe50c8a5131e127e",
+    "tests/dm-typing.test.mjs": "b34f0b01ac790cc43cf29081b160c37814c13660677be32c920e13572a6c2e7e",
     "tests/presence.test.mjs": "692eabb88d419cbb8ea252e893ba2dac78d8de5c15cf163a7a357ee41b0936c2"
   },
   "libraries": {},
