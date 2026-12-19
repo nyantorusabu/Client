@@ -1,7 +1,7 @@
 {
   "files": {
     ".gitignore": "26bd187a2e50b09fc726165a50a2db682722326cbf7c12aaec621431e6a4b6c9",
-    "AGENTS.md": "322bbd8a957e4add63fb6fe75173c96b2e1fd5f426934958191067923d92f6d0",
+    "AGENTS.md": "9b9dc80103a70b4b3921ac0a1825f8eca7717dc8b4ae5828a9848a356e23319e",
     "LICENSE": "d45752f0e1dd91247e205dd3ddc9e22ba61d4c7e410656830e49c6c36ab0157e",
     "bootstrap.js": "6383e1067c851d2c9d74bb2ac2df15f3fdd5b58d20e0f9e124f81a6dfda66eed",
     "config.js": "3d53768a36f1f315bd2aec774ba645aa195fa88cc7ca76cf56d8a0fc6d56862c",
@@ -217,7 +217,7 @@
     "js/modules/notifications.js": "2899698843f71e0e01217f46cefa274772f0cb2a5200c7a3d4f04100af18e0b4",
     "js/modules/nyarkdown.js": "dd0893746b222472907fb6041af2d5d7c49dd25dc21a38d855e7aca620b5a504",
     "js/modules/nyarkdownSpecial.js": "30ac90b0d6e181a9c5f92f3b73a1cceb9a31bebacf121c1ea65a1bc51ba44f35",
-    "js/modules/pagination.js": "4ec1da7796678cb2e2e363a808b7367bbc41338a8a2b3b3d370358f8e71a6cc9",
+    "js/modules/pagination.js": "32176f4f6ec60992ec9f721ffe2487fb5cdac6754e8823a9597f8d3d06dad389",
     "js/modules/pollModal.js": "96f805e96a0994691eeb4f0a654966968ac895abc307500c2f22e26c5dbcf1c1",
     "js/modules/pollView.js": "30d24e8586ef939ab003ce70dfbae4789cd24968b68697884413c4cfde1ae86a",
     "js/modules/postActions.js": "0fdc1cb39962ba95283c48167ff39e0bca87c2adf7b9880e2015bf0380a36164",
@@ -280,7 +280,7 @@
     "js/screens/exploreScreen.js": "e6407a2f0be4f171a76de3647ead376ddaa0f791d05c838fd17b57dec0a2aa2d",
     "js/screens/groupScreen.js": "db12dc4dc9b79345611735bae16c0814de016b6b689dd1a968bd6315795550c0",
     "js/screens/hubScreen.js": "e93ddb3ae98a9977e6631afe3e06c423405549d98f478f25201a4f6c8ecf9c04",
-    "js/screens/likesStarsScreen.js": "fd181ef4fe9ed845bfeecf607af3045474a6e79ed882e89d4a72ce33d4f324b6",
+    "js/screens/likesStarsScreen.js": "602377fc95e5283c119ee082318fbc122862485a28a8fb1cceba16927d096f0a",
     "js/screens/notificationsScreen.js": "b67f062711ce3680ccbdba8646b50410728af477223a38510cd74ac455724c41",
     "js/screens/nyaitterAuthScreen.js": "577aa3a637928c2c09aa0f88488c34ef4c78cfea2ddfddba229d0dba7bc41843",
     "js/screens/postActivityScreen.js": "887789951a588226f7c5959936cc5205b4670a5e91d69f3c247fe3beb3f4339f",
