@@ -288,8 +288,8 @@
     "js/screens/postActivityScreen.js": "887789951a588226f7c5959936cc5205b4670a5e91d69f3c247fe3beb3f4339f",
     "js/screens/postDetailScreen.js": "c2ee64721bb86d62324b75ea9958167a9e90bae1c95f36dc2e01dfa4bca010f7",
     "js/screens/profileScreen.js": "285b9654cf96c113349c38b515320e600708fc767875050c045c98ba20f3a5f4",
-    "js/screens/rankingHistory.js": "a744de4b379c6fc63c821180c1ea1a214b8a96c242e32b3aa61461696d4d1180",
-    "js/screens/rankingScreen.js": "4c9af873f07ca8ae37522d842eaaf82d0dcb861979a4dfe5aed81debdb8cf43b",
+    "js/screens/rankingHistory.js": "f8b6e610a5c3f54bbb77d99cc70926dc7044c5f2e6209c7f61d2901bf433ffbf",
+    "js/screens/rankingScreen.js": "b76d750adcad23fa880a4b900ddc8b775dc55462dff27e25658d0274527eeb7b",
     "js/screens/rule/controller.js": "55d8b59e375accf8e9efd73afbc83f5d11a2e8bc02e8846b6c061b318accbcba",
     "js/screens/ruleScreen.js": "4fe4ce60f1f17c704c14aa48b947a79c1074911372d6f7af8d077be030327014",
     "js/screens/searchScreen.js": "d8ab002550c52516817df6730072f27272360b99ba5558f7e657fff1767b2fa5",
@@ -366,7 +366,7 @@
     "sw.js": "12617144e2e595a522ddd7bcb70342f12d83987642e2f2b0866fab6af97be8ee",
     "tests/dm-typing.test.mjs": "0293b1a1b85fabcca8d61cc038e3944ed5173512bb7a4efb4ae6eefc65ece9ef",
     "tests/presence.test.mjs": "692eabb88d419cbb8ea252e893ba2dac78d8de5c15cf163a7a357ee41b0936c2",
-    "tests/ranking-history.test.mjs": "260e873c5ee545d5135bfee1a0ff091745641e739d4429a87c97bb909abc5fd2"
+    "tests/ranking-history.test.mjs": "ee9857c4c5f56bf98ebf5b6af7f2ce189b06d77591969930f1865e79d934e91f"
   },
   "libraries": {},
   "externals": {
