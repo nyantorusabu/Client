@@ -241,7 +241,7 @@
     "js/modules/rankAvatarRuntime.js": "cb901dd0c99ba4d48a28cf31f04e5cb9a66a0a062143ab9bfac6397c18a3ac77",
     "js/modules/rankTypes.js": "31d711538ccdaeda690f835b310aec7fa12abd61fe0c839088ee24799f0b84c1",
     "js/modules/reactionSearchCache.js": "457aab49f7e2e10fe5c82244f41f026458fde5616cc370a86475b3ae7ef2cf9d",
-    "js/modules/realtime.js": "73d3c81ad2cc725b6b035d2aa72df82ac734794c6fa3d0bc6f2e66fa979183df",
+    "js/modules/realtime.js": "c347eea77ece2c6ff5a34cee789b5baf66508b856bd53f97df493b633192265f",
     "js/modules/realtimeClient.js": "dad6a6526914cfa89536ae3ccdbedac59782967e0d889a93b1fcc74318fd61da",
     "js/modules/recommendedUsers.js": "e70d49a97dbe00184cc0333b72673befbe9321f8d61354daf2a71d163fe18538",
     "js/modules/replyControlOptions.js": "1217bbda5fc407155336ac63743ad78fb293c68e4573cc33d0c909e2a86e40e4",
@@ -265,6 +265,7 @@
     "js/modules/userInvite.js": "8de22e29cd808aba910d6f0a6953cf2b7590acf9e6549b0ea4ba5f0f6deffba7",
     "js/modules/userPagination.js": "ff1b575843d57d4cf4f55fba72bff82c9fa0dc383e0bc114b12e73b559db4f3b",
     "js/modules/viewTransition.js": "8af617f63bcd00871b62aaaa86a85ab482aa0e54d125e04664d90ca114708527",
+    "js/modules/visiblePostSubscriptions.js": "0ff4372ddf969d07fd18863ca72ecc337c0ac0204cb20bc6aba142c90d859cc1",
     "js/routeTable.js": "fbf3d8b56bd95ca56448c9af2a54d2c2b3439b82e9d53e60d2eb58276a9103aa",
     "js/router.js": "06521bc3d14018e5b8c1f2e6d33f9941ef4df2650379656980e498f7821a2441",
     "js/screenManager.js": "0e82570191a745394d432ae28011fffe9fed81d72a13e07b43f214b3a10f9ae8",
@@ -374,7 +375,8 @@
     "tests/presence.test.mjs": "692eabb88d419cbb8ea252e893ba2dac78d8de5c15cf163a7a357ee41b0936c2",
     "tests/profile-list-search.test.mjs": "25938e5320a85b95bbebbf036f76791a553b0062f6ac78b61a7716671b62f7ed",
     "tests/ranking-history.test.mjs": "c2a82df3c40889774f598537b67fac6d8986cddc9d4d2ea401e802f8af56d9d6",
-    "tests/reaction-search-cache.test.mjs": "2f315ed85517fe98424330da6a9f32dd63723cd41a66db21f2f372730eaee0ea"
+    "tests/reaction-search-cache.test.mjs": "2f315ed85517fe98424330da6a9f32dd63723cd41a66db21f2f372730eaee0ea",
+    "tests/visible-post-subscriptions.test.mjs": "4998481c7e75bc129836bb52e539ceed52ed412c5a6f3a66c8791ed61612d12b"
   },
   "libraries": {},
   "externals": {
