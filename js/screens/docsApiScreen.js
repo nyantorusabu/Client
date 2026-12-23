@@ -1,7 +1,7 @@
 import { t } from '../modules/i18n.js';
-import { DOM } from '../dom.js';
+import { renderDocsHeader } from './docs/header.js';
 import { ICONS } from '../icons.js';
-import { escapeHTML, showLoading } from '../utils/helpers.js';
+import { copyTextToClipboard, escapeHTML, showAppAlert, showLoading } from '../utils/helpers.js';
 import { showScreenCompat } from '../screenManager.js';
 import '../iconsExtra.js';
 
@@ -112,37 +112,25 @@ function renderEndpointsList(endpoints) {
     });
 
     listContainer.querySelectorAll('.docs-api-copy-btn').forEach((btn) => {
+        let copiedTimer;
         btn.addEventListener('click', async (e) => {
             e.stopPropagation();
             const text = btn.getAttribute('data-copy');
             if (!text) return;
             try {
-                await navigator.clipboard.writeText(text);
-                const originalText = btn.textContent;
+                await copyTextToClipboard(text);
+                clearTimeout(copiedTimer);
                 btn.textContent = t('docsapi.copied');
-                setTimeout(() => { btn.textContent = originalText; }, 1500);
-            } catch (err) {
-                console.error('Copy failed:', err);
+                copiedTimer = setTimeout(() => { btn.textContent = t('docsapi.copy'); }, 1500);
+            } catch (_) {
+                await showAppAlert(t('common.copy_failed'));
             }
         });
     });
 }
 
 export async function showDocsApiScreen(showScreenFn) {
-    DOM.pageHeaderMain.innerHTML = `
-        <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
-            <div style="display: flex; align-items: center; gap: 0.8rem;">
-                <button type="button" class="back-button" onclick="history.back()" title="${t('admin.back_label')}" style="border:none; background:none; cursor:pointer; color:var(--text-color); display:flex; align-items:center; justify-content:center; padding:0.4rem; border-radius:50%;">
-                    ${ICONS.back}
-                </button>
-                <h2 style="margin: 0; font-size: 1.25rem;">${t('docsapi.title')}</h2>
-            </div>
-            <a href="${escapeHTML(globalThis.NyaitterClientConfig.apiUrl('/api/spec'))}" target="_blank" rel="noopener noreferrer" download="nyaitter-openapi.json" class="docs-btn-outline" title="${t('docsapi.download_title')}">
-                ${ICONS.download}
-            </a>
-        </div>
-    `;
-
+    renderDocsHeader('api');
     showScreenCompat('docs-api-screen', showScreenFn);
 
     const contentDiv = document.getElementById('docs-api-content');

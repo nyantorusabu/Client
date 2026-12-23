@@ -1,11 +1,11 @@
 import { DOM } from '../dom.js';
+import { withRequestTimeout } from '../utils/requestTimeout.js';
 import { t } from './i18n.js';
+import { getComposerFiles, setComposerFiles } from './composerFiles.js';
 import {
     getCurrentUser,
     getCurrentTimelineTab,
     getAllUsersCache,
-    getSelectedFiles,
-    setSelectedFiles,
     getReplyingTo,
     getQuotingPost,
 } from '../state.js';
@@ -24,6 +24,7 @@ export function registerComposerSubmitDeps(nextDeps) {
 }
 
 const POST_CREATE_TIMEOUT_MS = 30000;
+const sendingForms = new WeakSet();
 
 function isMainAllTimelineShown() {
     return (
@@ -100,14 +101,30 @@ function createPostNonce() {
     });
 }
 
+function isCreateOutcomeUnknown(error) {
+    const status = Number(error?.status);
+    // SDK はサーバーが返したエラーにだけ HTTP ステータスを付ける。
+    return !(status >= 400 && status < 500 && status !== 408);
+}
+
+function reportPostUiError(error) {
+    console.warn('受付後のポスト表示を更新できませんでした:', error);
+}
+
 export async function handlePostSubmit(container, onPostSuccess = null) {
-    if (!getCurrentUser()) return showAppAlert(t('common.login_required'));
+    const form = container.querySelector('.post-form');
+    if (!form?.isConnected || form.closest('[inert]') || sendingForms.has(form)) return;
+    const viewerId = getCurrentUser()?.id;
+    if (!viewerId) return showAppAlert(t('common.login_required'));
     const postingAccountId = D.getPostingAccountId(container);
     if (!postingAccountId) return showAppAlert(t('post.posting_account_unknown'));
-    const contentEl = container.querySelector('#post-content');
-    const content = D.getMarkdownEditorValue(contentEl).trim();
-    const hasAttachments = getSelectedFiles().length > 0 || (container._attachedPolls || []).length > 0;
-    if (!content && !hasAttachments && !getQuotingPost()) {
+    const content = D.getMarkdownEditorValue(form.querySelector('#post-content')).trim();
+    const files = [...getComposerFiles(container)];
+    const polls = (container._attachedPolls || []).map((poll) => ({ ...poll }));
+    const isHomeComposer = container === DOM.postFormContainer;
+    const replyTargetId = isHomeComposer ? null : getReplyingTo()?.id || null;
+    const quoteTargetId = isHomeComposer ? null : getQuotingPost()?.id || null;
+    if (!content && !files.length && !polls.length && !quoteTargetId) {
         return showAppAlert(t('post.content_required'));
     }
 
@@ -118,19 +135,57 @@ export async function handlePostSubmit(container, onPostSuccess = null) {
     const scheduledGroupId = postingGroup?.id || null;
     const groupAnnouncementActive = Boolean(postingGroup && announcementActive);
 
-    const button = container.querySelector('#post-submit-button');
+    const createParams = {
+        content,
+        replyToId: replyTargetId,
+        quoteId: quoteTargetId,
+        mask: maskActive,
+        maskReason: maskActive ? D.getMaskReason(container).trim() : '',
+        lock: lockActive,
+        announcement: Boolean(!postingGroup && announcementActive),
+        groupId: scheduledGroupId,
+        scheduledAt: container._scheduledAt || null,
+        groupAnnouncement: groupAnnouncementActive,
+        replyControl: D.getPostingReplyControl(container),
+        postAsUserId: postingAccountId,
+    };
+    const sameComposer = () => form.isConnected && container.contains(form)
+        && !container.closest('[inert]') && getCurrentUser()?.id === viewerId;
+    const submitHref = location.href;
+    const button = form.querySelector('#post-submit-button');
+    const wasDisabled = button?.disabled || false;
+    const announcement = document.createElement('span');
+    announcement.className = 'post-submit-status';
+    announcement.setAttribute('role', 'status');
+    form.after(announcement);
+    // 元の送信欄だけ操作を止め、スクロールや画面移動は妨げない。
+    sendingForms.add(form);
+    form.setAttribute('aria-busy', 'true');
+    form.inert = true;
     if (button) {
         button.disabled = true;
         button.textContent = t('post.sending');
     }
-    showLoading(true);
+    announcement.textContent = t('post.sending');
+    const draftVersion = (container._composerDraftSnapshotVersion || 0) + 1;
+    container._composerDraftSnapshotVersion = draftVersion;
+    clearTimeout(container._composerDraftTimer);
+    let storedDraft;
+    try {
+        storedDraft = D.readComposerDraftStorage(container, postingAccountId);
+    } catch (_) {
+        // ストレージが使えない場合も送信は続ける。
+    }
 
-    let attachmentsData = [];
-    let uploadedFileKeys = [];
+    const attachmentsData = [];
+    const uploadedFileKeys = [];
     let createAttempted = false;
+    let accepted = false;
 
     try {
-        for (const file of getSelectedFiles()) {
+        D.closeAttachSettings();
+        D.closeComposerDrafts(container);
+        for (const file of files) {
             const key = await D.ensureFileAttachKey(file, postingAccountId);
             uploadedFileKeys.push(key);
             const fileType = file.type.startsWith('image/')
@@ -153,50 +208,31 @@ export async function handlePostSubmit(container, onPostSuccess = null) {
             });
         }
 
-        for (const poll of container._attachedPolls || []) {
-            attachmentsData.push({
-                type: 'poll',
-                ...poll,
-            });
-        }
+        for (const poll of polls) attachmentsData.push({ type: 'poll', ...poll });
+        createParams.attachments = attachmentsData;
 
-        const quoteTargetId = getQuotingPost()?.id || null;
-        const createParams = {
-            content,
-            replyToId: getReplyingTo()?.id || null,
-            quoteId: quoteTargetId,
-            attachments: attachmentsData,
-            mask: maskActive,
-            maskReason: maskActive ? D.getMaskReason(container).trim() : '',
-            lock: lockActive,
-            announcement: Boolean(!postingGroup && announcementActive),
-            groupId: postingGroup?.id || null,
-            scheduledAt: container._scheduledAt || null,
-            groupAnnouncement: groupAnnouncementActive,
-            replyControl: D.getPostingReplyControl(container),
-            postAsUserId: postingAccountId,
-        };
         // 同じ内容の再送では同じ nonce を使い、受理状態が不明なまま再送しても二重投稿にしない。
         const submitSignature = JSON.stringify(createParams);
-        if (container._submitNonce && container._submitSignature === submitSignature) {
-            createParams.clientNonce = container._submitNonce;
+        if (form._submitNonce && form._submitSignature === submitSignature) {
+            createParams.clientNonce = form._submitNonce;
         } else {
             createParams.clientNonce = createPostNonce();
-            container._submitNonce = createParams.clientNonce;
-            container._submitSignature = submitSignature;
+            form._submitNonce = createParams.clientNonce;
+            form._submitSignature = submitSignature;
         }
         createAttempted = true;
-        const newPost = await globalThis.NyaitterClientInstance.posts.create(createParams, {
-            signal: AbortSignal.timeout(POST_CREATE_TIMEOUT_MS),
-        });
+        const newPost = await withRequestTimeout(POST_CREATE_TIMEOUT_MS, (signal) =>
+            globalThis.NyaitterClientInstance.posts.create(createParams, { signal }),
+        );
+        accepted = true;
 
-        const wasScheduled = Boolean(container._scheduledAt);
-        const replyTargetId = getReplyingTo()?.id || null;
+        const wasScheduled = Boolean(createParams.scheduledAt);
+        const toastEntry = showToast(t(wasScheduled ? 'post.scheduled_posted' : 'post.posted'));
         if (!wasScheduled) {
-            if (replyTargetId) void D.markNotificationsReadForPost(replyTargetId);
-            if (quoteTargetId) void D.markNotificationsReadForPost(quoteTargetId);
+            if (replyTargetId) void D.markNotificationsReadForPost(replyTargetId).catch(reportPostUiError);
+            if (quoteTargetId) void D.markNotificationsReadForPost(quoteTargetId).catch(reportPostUiError);
         }
-        if (replyTargetId && !container._scheduledAt) {
+        if (replyTargetId && !wasScheduled) {
             updateCachedPost(replyTargetId, (p) => {
                 const currentCount = Number(p.reply_count ?? p.replyCount) || 0;
                 p.reply_count = currentCount + 1;
@@ -208,68 +244,91 @@ export async function handlePostSubmit(container, onPostSuccess = null) {
         if (scheduledGroupId) {
             invalidateProfileTabPageCache(postingAccountId, `group:${scheduledGroupId}`);
         }
-        for (const file of getSelectedFiles()) D.revokeFilePreviewUrl(file);
-        D.clearComposerDraft(container);
-        container._submitNonce = null;
-        container._submitSignature = null;
-        setSelectedFiles([]);
-        container._attachedPolls = [];
-        container._scheduledAt = null;
-        D.updatePostScheduleButton(container);
-        D.setMarkdownEditorValue(contentEl, '');
-        D.setPostingGroup(container, null);
-        D.setPostingReplyControl(container, 'everyone');
-        D.setPostMaskActive(container, false);
-        container._maskReason = '';
-        D.closePostMaskMenu(container);
-        const previewContainer = container.querySelector('.file-preview-container');
-        if (previewContainer) previewContainer.innerHTML = '';
+        for (const file of files) D.revokeFilePreviewUrl(file);
+        const current = sameComposer();
+        if (current) {
+            try {
+                if (storedDraft !== undefined) D.clearComposerDraft(container, storedDraft);
+            } catch (error) {
+                console.warn('投稿済みの下書きを消せませんでした:', error);
+            }
+            setComposerFiles(container, []);
+            container._attachedPolls = [];
+            container._scheduledAt = null;
+            D.setMarkdownEditorValue(form.querySelector('#post-content'), '');
+            form._submitNonce = null;
+            form._submitSignature = null;
+            D.updatePostScheduleButton(container);
+            if (D.getPostingGroup(container) === postingGroup) D.setPostingGroup(container, null);
+            D.setPostingReplyControl(container, 'everyone');
+            D.setPostMaskActive(container, false);
+            container._maskReason = '';
+            D.closePostMaskMenu(container);
+            const previewContainer = form.querySelector('.file-preview-container');
+            if (previewContainer) previewContainer.replaceChildren();
+            const fileInput = form.querySelector('#file-input');
+            if (fileInput) fileInput.value = '';
 
-        if (container.closest('.modal-overlay')) {
-            D.closePostModal();
+            if (container.closest('.modal-overlay')) D.closePostModal();
         }
 
-        const toastEntry = showToast(t(wasScheduled ? 'post.scheduled_posted' : 'post.posted'));
-        if (!replyTargetId && !wasScheduled && !scheduledGroupId && isMainAllTimelineShown()) {
-            void insertOwnPostAtTimelineTop(content, postingAccountId, toastEntry);
+        if (getCurrentUser()?.id === viewerId && !replyTargetId && !wasScheduled
+            && !scheduledGroupId && isMainAllTimelineShown()) {
+            void insertOwnPostAtTimelineTop(content, postingAccountId, toastEntry).catch(reportPostUiError);
         }
 
-        if (typeof onPostSuccess === 'function') {
-            await onPostSuccess({ replyTargetId, newPost });
-        } else if (replyTargetId) {
-            window.location.hash = `#post/${replyTargetId}`;
+        if (current && location.href === submitHref) {
+            if (typeof onPostSuccess === 'function') {
+                await onPostSuccess({ replyTargetId, newPost });
+            } else if (replyTargetId) {
+                window.location.hash = `#post/${replyTargetId}`;
+            }
         }
     } catch (e) {
+        if (accepted) {
+            reportPostUiError(e);
+            return;
+        }
         console.error('ポスト送信に失敗しました:', e);
         const timedOut = e?.name === 'AbortError' || e?.name === 'TimeoutError';
-        // 作成リクエストのタイムアウトは受理状態が不明なため、添付ファイルは消さずに残す。
-        // 再送は同じ nonce で送られ、サーバー側が重複を弾く。
-        if (uploadedFileKeys.length > 0 && !(createAttempted && timedOut)) {
+        // 受付を確認できないときは、同じ nonce で再送できるように添付を残す。
+        const unconfirmed = createAttempted && isCreateOutcomeUnknown(e);
+        if (uploadedFileKeys.length > 0 && !unconfirmed) {
             const keysToDelete = uploadedFileKeys.filter((key) => !D.isFileKeyInPostDrafts(key, postingAccountId));
             if (keysToDelete.length > 0) {
                 await D.deleteFilesViaEdgeFunction(keysToDelete, {
                     asUserId: postingAccountId,
                 });
             }
-            for (const file of getSelectedFiles()) {
+            for (const file of files) {
                 if (file._attachKey && keysToDelete.includes(file._attachKey)) {
                     file._attachKey = null;
                     file._attachUserId = null;
                 }
             }
         }
-        if (timedOut) {
+        if (unconfirmed) {
+            showAppAlert(t('post.post_unconfirmed'));
+        } else if (timedOut) {
             showAppAlert(t('post.post_timeout'));
         } else {
-            showAppAlert(t('post.post_failed', { message: e.message || t('post.unknown_error') }));
+            showAppAlert(t('post.post_failed', { message: e?.message || t('post.unknown_error') }));
         }
     } finally {
+        sendingForms.delete(form);
+        form.removeAttribute('aria-busy');
+        form.inert = false;
+        announcement.remove();
         if (button) {
-            button.disabled = false;
+            button.disabled = wasDisabled;
             button.textContent = t('composer.submit');
         }
-        D.updatePostLimitIndicator(container);
-        showLoading(false);
+        if (sameComposer()) {
+            D.updatePostLimitIndicator(container);
+            if (!accepted && container._composerDraftSnapshotVersion === draftVersion) {
+                D.scheduleComposerDraftSave(container);
+            }
+        }
     }
 }
 
@@ -278,14 +337,18 @@ export async function handleSimpleRepost(postId, onComplete = null) {
     const cachedBefore = findCachedPost(postId);
     const beforeRepostCount = Number(cachedBefore?.repost_count ?? cachedBefore?.reposts);
     showLoading(true);
+    let accepted = false;
     try {
-        await globalThis.NyaitterClientInstance.posts.create({
-            content: null,
-            replyToId: null,
-            quoteId: postId,
-            attachments: [],
-            mask: false,
-        }, { signal: AbortSignal.timeout(POST_CREATE_TIMEOUT_MS) });
+        await withRequestTimeout(POST_CREATE_TIMEOUT_MS, (signal) =>
+            globalThis.NyaitterClientInstance.posts.create({
+                content: null,
+                replyToId: null,
+                quoteId: postId,
+                attachments: [],
+                mask: false,
+            }, { signal }),
+        );
+        accepted = true;
 
         updateCachedPost(postId, (p) => {
             const current = Number(p.repost_count ?? p.reposts) || 0;
@@ -309,14 +372,22 @@ export async function handleSimpleRepost(postId, onComplete = null) {
             }
         }
         invalidateTimelinePageCache();
-        void D.markNotificationsReadForPost(postId);
+        void D.markNotificationsReadForPost(postId).catch(reportPostUiError);
         if (typeof onComplete === 'function') {
             await onComplete();
         }
     } catch (e) {
+        if (accepted) {
+            reportPostUiError(e);
+            return;
+        }
         console.error(e);
-        const friendlyMessage = e.message.replace(/^Error: /, '');
-        showAppAlert(t('post.repost_failed', { message: friendlyMessage }));
+        if (isCreateOutcomeUnknown(e)) {
+            showAppAlert(t('post.post_unconfirmed'));
+        } else {
+            const friendlyMessage = String(e?.message || t('post.unknown_error')).replace(/^Error: /, '');
+            showAppAlert(t('post.repost_failed', { message: friendlyMessage }));
+        }
     } finally {
         showLoading(false);
     }

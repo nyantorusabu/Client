@@ -157,6 +157,10 @@ function matchesEndpointPath(url, endpointPath) {
 const APP_SHELL_PATHS = [
   './',
   'index.html',
+  'js/debugSession.js',
+  'js/modules/debugExport.js',
+  'js/utils/debugScreenshot.js',
+  'js/utils/zip.js',
   'config.js',
   'i18n.js',
   'bootstrap.js',
@@ -633,6 +637,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (
     url.origin !== self.location.origin ||
+    /\/uploads\/(?:file|preview|download)\/?$/.test(url.pathname) ||
+    /\/uploads\/attachments\//.test(url.pathname) ||
     matchesEndpointPath(url, apiEndpointPath) ||
     matchesEndpointPath(url, userFileEndpointPath)
   ) {

@@ -5,10 +5,10 @@ import { openPostModal } from './posts.js';
 import { openAccountSwitcherModal } from './auth.js';
 import {
     bindHoldableNav,
-    fixedPanelOrigin,
-    getAppScale,
-    getVisualViewportSize,
+    detachPanelToViewport,
     isMobileSidebarViewport,
+    positionPanelInViewport,
+    restoreDetachedPanel,
     syncNavIndicator,
 } from './sidebar.js';
 import '../iconsExtra.js';
@@ -17,8 +17,15 @@ let mobileSidebarOpen = false;
 let mobileSidebarHistoryEntry = false;
 let mobileSidebarAbortController = null;
 let isMobileSidebarClosing = false;
+let sidebarOpener = null;
 
-export function closeMobileSidebar({ fromHistory = false } = {}) {
+const FOCUSABLE = 'a[href], button:not([disabled])';
+
+function canFocus(element) {
+    return element instanceof HTMLElement && element.tabIndex >= 0 && element.getClientRects().length > 0;
+}
+
+export function closeMobileSidebar({ fromHistory = false, restoreFocus = true } = {}) {
     const overlay = document.getElementById('mobile-sidebar-overlay');
     if (!mobileSidebarOpen && !overlay) return;
     if (isMobileSidebarClosing) return;
@@ -29,17 +36,26 @@ export function closeMobileSidebar({ fromHistory = false } = {}) {
     mobileSidebarAbortController?.abort();
     mobileSidebarAbortController = null;
 
+    if (restoreFocus && canFocus(sidebarOpener)) {
+        sidebarOpener.focus({ preventScroll: true });
+    }
+    sidebarOpener = null;
     if (overlay) {
-        overlay.classList.add('is-closing');
+        if (overlay.contains(document.activeElement)) document.activeElement.blur();
+        overlay.inert = true;
+        overlay.setAttribute('aria-hidden', 'true');
         const finishClose = () => {
             overlay.remove();
             isMobileSidebarClosing = false;
         };
-        const timer = setTimeout(finishClose, 210);
-        overlay.addEventListener('animationend', () => {
-            clearTimeout(timer);
+        overlay.classList.add('is-closing');
+        // パネルと暗転は別レイヤー。両方が終わったら外す（動かない場合は即時）。
+        const animations = [...overlay.children].flatMap(node => node.getAnimations());
+        if (animations.length) {
+            void Promise.allSettled(animations.map(motion => motion.finished)).then(finishClose);
+        } else {
             finishClose();
-        }, { once: true });
+        }
     } else {
         isMobileSidebarClosing = false;
     }
@@ -52,13 +68,13 @@ export function closeMobileSidebar({ fromHistory = false } = {}) {
     }
 }
 
-function setupMobileSidebarOverflow(overlay, signal) {
+function setupMobileSidebarOverflow(overlay, signal, navigate) {
     const menu = overlay.querySelector('.mobile-sidebar-menu');
     const postButton = menu?.querySelector('.nav-item-post');
     const menuLinks = menu
         ? [...menu.querySelectorAll(':scope > a.nav-item')]
         : [];
-    if (!menu || menuLinks.length === 0) return () => false;
+    if (!menu || menuLinks.length === 0) return null;
 
     // PCと同じ基準: 固定格納はPCの「その他」ゾーンの項目だけに適用する
     const pinnedLinks = menuLinks.filter((item) =>
@@ -75,102 +91,109 @@ function setupMobileSidebarOverflow(overlay, signal) {
             <span class="nav-item-icon-container">${ICONS.more}</span>
             <span class="nav-item-text">${t('nav.more')}</span>
         </button>
-        <div id="mobile-nav-overflow-panel" class="nav-overflow-panel hidden" role="menu"></div>`;
+        <div id="mobile-nav-overflow-panel" class="nav-overflow-panel hidden"></div>`;
     const toggle = overflow.querySelector('.nav-overflow-toggle');
     const panel = overflow.querySelector('.nav-overflow-panel');
-    let scheduled = false;
 
-    const closeOverflow = () => {
+    const closeOverflow = ({ restoreFocus = false } = {}) => {
         const wasOpen = overflow.classList.contains('is-open');
+        if (restoreFocus && wasOpen && canFocus(toggle)) toggle.focus({ preventScroll: true });
         overflow.classList.remove('is-open');
         panel.classList.add('hidden');
+        restoreDetachedPanel(panel);
         toggle?.setAttribute('aria-expanded', 'false');
         return wasOpen;
     };
     const positionOverflowPanel = () => {
         if (!toggle || panel.classList.contains('hidden')) return;
-        const edgeMargin = 8;
-        const gap = 6;
-        const scale = getAppScale();
-        const viewport = getVisualViewportSize();
-        const toggleRect = toggle.getBoundingClientRect();
-        const panelWidth = Math.min(240, Math.max(0, viewport.width - edgeMargin * 2));
-        panel.style.width = `${panelWidth / scale}px`;
-        panel.style.maxHeight = `${Math.max(0, viewport.height - edgeMargin * 2) / scale}px`;
-
-        // rect は視覚座標。判定は視覚座標に揃える。
-        // ガラスのメニュー内では position:fixed の基準がメニューになるため、
-        // style.top/left へ入れるときはメニューの位置を差し引いてから scale で割り戻す。
-        const panelRect = panel.getBoundingClientRect();
-        const panelHeight = panelRect.height;
-        const panelWidthAfterLayout = panelRect.width;
-        const origin = fixedPanelOrigin(panel);
-        const originTop = origin ? origin.top : 0;
-        const originLeft = origin ? origin.left : 0;
-        let top = toggleRect.bottom + gap;
-        if (top + panelHeight > viewport.height - edgeMargin) {
-            top = toggleRect.top - panelHeight - gap;
-        }
-        top = Math.max(edgeMargin, Math.min(top, viewport.height - panelHeight - edgeMargin));
-        const left = Math.max(
-            edgeMargin,
-            Math.min(toggleRect.left, viewport.width - panelWidthAfterLayout - edgeMargin),
-        );
-        panel.style.top = `${(top - originTop) / scale}px`;
-        panel.style.left = `${(left - originLeft) / scale}px`;
+        detachPanelToViewport(panel, overlay);
+        positionPanelInViewport(panel, toggle);
     };
     const toggleOverflow = () => {
-        const isOpen = overflow.classList.toggle('is-open');
-        panel.classList.toggle('hidden', !isOpen);
-        toggle?.setAttribute('aria-expanded', String(isOpen));
-        if (isOpen) positionOverflowPanel();
+        if (closeOverflow({ restoreFocus: true })) return;
+        overflow.classList.add('is-open');
+        panel.classList.remove('hidden');
+        toggle.setAttribute('aria-expanded', 'true');
+        positionOverflowPanel();
+        const motion = overlay.querySelector('.mobile-sidebar-panel').getAnimations();
+        if (motion.length) void Promise.allSettled(motion.map(animation => animation.finished)).then(() => {
+            if (!signal.aborted) positionOverflowPanel();
+        });
+        panel.querySelector(FOCUSABLE)?.focus();
     };
-    const applyOverflow = () => {
-        scheduled = false;
-        if (!menu.isConnected) return;
-        menuLinks.forEach((item) => menu.insertBefore(item, postButton || null));
-        panel.replaceChildren();
+    function applyOverflow() {
+        if (!menu.isConnected || signal.aborted) return;
+        const focused = document.activeElement;
+        const focusWasInMenu = menu.contains(focused) || panel.contains(focused);
         closeOverflow();
+        flexLinks.forEach(item => menu.insertBefore(item, postButton || null));
+        panel.replaceChildren(...pinnedLinks);
         overflow.remove();
-        // 切り替えボタンを除いて収まるなら、項目は隠さない
-        if (!pinnedLinks.length && menu.scrollHeight <= menu.clientHeight) return;
-        menu.insertBefore(overflow, postButton || null);
-        // replaceChildren() で panel から外れるため、固定項目を必ず戻す
-        pinnedLinks.forEach((item) => panel.append(item));
-        let visibleCount = flexLinks.length;
-        while (menu.scrollHeight > menu.clientHeight && visibleCount > 0) {
-            visibleCount -= 1;
-            panel.prepend(flexLinks[visibleCount]);
+        if (pinnedLinks.length || menu.scrollHeight > menu.clientHeight) {
+            menu.insertBefore(overflow, postButton || null);
+            const excess = menu.scrollHeight - menu.clientHeight;
+            if (excess > 0) {
+                // 実寸（翻訳・拡大・行間を含む）を一括で読み、末尾から収まらない分を移す。
+                const edge = overflow.offsetTop;
+                let split = flexLinks.length;
+                do {
+                    split -= 1;
+                } while (split > 0 && edge - flexLinks[split].offsetTop < excess);
+                panel.prepend(...flexLinks.slice(split));
+            }
+            if (!panel.childElementCount) overflow.remove();
         }
-        if (!pinnedLinks.length && visibleCount === flexLinks.length) overflow.remove();
-        // 項目の移動で Active の位置が変わるため、ピルを合わせ直す
         syncNavIndicator(menu);
-    };
-    const scheduleOverflow = () => {
-        if (scheduled) return;
-        scheduled = true;
-        window.requestAnimationFrame(applyOverflow);
-    };
+        if (focusWasInMenu) {
+            const target = [focused, toggle, overlay.querySelector('.mobile-sidebar-close')].find(canFocus);
+            target?.focus({ preventScroll: true });
+        }
+    }
 
-    scheduleOverflow();
-    window.addEventListener('resize', scheduleOverflow, { passive: true, signal });
+    // 初回は遷移前に並べ終える。以降はこのメニューのリサイズ時だけ更新する。
+    applyOverflow();
+    let resizeFrame = 0;
+    window.addEventListener('resize', () => {
+        if (resizeFrame) return;
+        resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0;
+            applyOverflow();
+        });
+    }, { passive: true, signal });
+    signal.addEventListener('abort', () => {
+        cancelAnimationFrame(resizeFrame);
+        closeOverflow();
+    }, { once: true });
     toggle?.addEventListener('click', (event) => {
         event.stopPropagation();
         toggleOverflow();
     }, { signal });
-    document.addEventListener('click', (event) => {
-        if (!overflow.contains(event.target)) closeOverflow();
+    // パネルはオーバーレイ直下へ移すため、項目のタップはここで受ける。
+    panel.addEventListener('click', (event) => {
+        const navigationItem = event.target.closest('a.nav-item');
+        if (!navigationItem) return;
+        event.preventDefault();
+        event.stopPropagation();
+        navigate?.(navigationItem.getAttribute('href') || '#');
     }, { signal });
-    return closeOverflow;
+    document.addEventListener('click', (event) => {
+        if (!overflow.contains(event.target) && !panel.contains(event.target)) closeOverflow();
+    }, { signal });
+    return { close: closeOverflow, panel, toggle };
 }
 
-export function openMobileSidebar() {
+export function openMobileSidebar({ opener = document.activeElement } = {}) {
     if (!isMobileSidebarViewport()) return;
     if (mobileSidebarOpen || isMobileSidebarClosing) return;
+    // 下部メニューが投稿エディタになっているときは、ドックへ戻す。
+    document.dispatchEvent(new CustomEvent('nyaitter:close-dock-composer'));
 
     const overlay = document.createElement('div');
     overlay.id = 'mobile-sidebar-overlay';
-    overlay.className = 'mobile-sidebar-overlay';
+    overlay.className = 'mobile-sidebar-overlay is-entering';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', t('nav.menu'));
     const accountButton = document.getElementById('account-button');
     const mobileAccountMarkup = (accountButton?.outerHTML || '')
         .replace(
@@ -178,18 +201,29 @@ export function openMobileSidebar() {
             'class="nav-item account-button nui-nav-item mobile-sidebar-account-button"',
         );
     overlay.innerHTML = `
-        <aside class="mobile-sidebar-panel" aria-label="${t('nav.menu')}" role="dialog" aria-modal="true">
+        <div class="mobile-sidebar-scrim" aria-hidden="true"></div>
+        <aside class="mobile-sidebar-panel">
             <div class="mobile-sidebar-content">
-                <div class="mobile-sidebar-logo">${DOM.navLogo.innerHTML}</div>
+                <div class="mobile-sidebar-logo">
+                    ${DOM.navLogo.innerHTML}
+                    <button type="button" class="mobile-sidebar-close nui-button-secondary" aria-label="${t('common.close')}">${ICONS.close}</button>
+                </div>
                 <nav class="mobile-sidebar-menu">${DOM.navMenuTop.dataset.mobileMenuMarkup || DOM.navMenuTop.innerHTML}</nav>
                 <div class="mobile-sidebar-bottom">${mobileAccountMarkup}</div>
             </div>
         </aside>`;
     document.body.appendChild(overlay);
     mobileSidebarOpen = true;
+    sidebarOpener = [opener, accountButton, DOM.navMenuTop.querySelector('a.active')].find(canFocus) || null;
     document.body.classList.add('mobile-sidebar-open');
     mobileSidebarAbortController = new AbortController();
     const { signal } = mobileSidebarAbortController;
+    // 履歴からフォームのフォーカスが戻っても、背面のアプリには移さない。
+    const app = document.getElementById('app-root');
+    if (app && !app.inert) {
+        app.inert = true;
+        signal.addEventListener('abort', () => { app.inert = false; }, { once: true });
+    }
 
     mobileSidebarHistoryEntry = true;
     const sidebarState = { ...(window.history.state || {}) };
@@ -202,8 +236,8 @@ export function openMobileSidebar() {
     );
 
     // サイドバーの履歴は back() で戻さず、その場で消費済みにして次へ渡す。
-    const consumeSidebarHistoryEntry = () => {
-        closeMobileSidebar({ fromHistory: true });
+    const consumeSidebarHistoryEntry = ({ restoreFocus = false } = {}) => {
+        closeMobileSidebar({ fromHistory: true, restoreFocus });
         window.history.replaceState(
             { ...(window.history.state || {}), nyaitterMobileSidebar: false },
             '',
@@ -214,7 +248,7 @@ export function openMobileSidebar() {
     overlay.addEventListener('click', (event) => {
         const target = event.target;
         if (!(target instanceof Element)) return;
-        if (target === overlay) {
+        if (target === overlay || target.closest('.mobile-sidebar-close')) {
             closeMobileSidebar();
             return;
         }
@@ -236,78 +270,68 @@ export function openMobileSidebar() {
             event.preventDefault();
             event.stopPropagation();
             const destinationHash = navigationItem.getAttribute('href') || '#';
-            consumeSidebarHistoryEntry();
-            if (destinationHash !== (window.location.hash || '#')) {
-                window.location.hash = destinationHash;
-            }
+            navigateTo(destinationHash);
         }
     }, { signal });
-    const closeMobileSidebarOverflow = setupMobileSidebarOverflow(overlay, signal);
+    function navigateTo(destinationHash) {
+        const change = destinationHash !== (window.location.hash || '#');
+        consumeSidebarHistoryEntry({ restoreFocus: !change });
+        if (change) window.location.hash = destinationHash;
+    }
+    const overflow = setupMobileSidebarOverflow(overlay, signal, navigateTo);
     const sidebarMenu = overlay.querySelector('.mobile-sidebar-menu');
-    // 開くときは滑らせず、現在の項目へ即時に合わせる
-    syncNavIndicator(sidebarMenu);
     bindHoldableNav(sidebarMenu);
-    document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        if (!closeMobileSidebarOverflow()) closeMobileSidebar();
-    }, { signal });
+    overlay.querySelector('.mobile-sidebar-close').focus({ preventScroll: true });
+    // 確定した初期位置からCSSで動かす。アニメーション中にDOMの配置は変えない。
+    overlay.classList.remove('is-entering');
 
-    // ポインタ側のキャンセルがタッチ側の追跡を消さないよう、入力の種類ごとに分けて扱う
-    let startX = null;
-    let startY = null;
-    let startTime = 0;
-    let swipeInput = null;
-    const beginSwipe = (x, y, input) => {
-        startX = x;
-        startY = y;
-        startTime = Date.now();
-        swipeInput = input;
-    };
-    const finishSwipe = (x, y, input) => {
-        if (startX === null || startY === null || swipeInput !== input) return;
-        const horizontalDistance = x - startX;
-        const verticalDistance = y - startY;
-        const elapsed = Date.now() - startTime;
-        startX = null;
-        startY = null;
-        swipeInput = null;
-        // 左スワイプ時にサイドバーを閉じる
-        if (horizontalDistance <= -40 && (Math.abs(horizontalDistance) > Math.abs(verticalDistance) * 1.1 || elapsed < 500)) {
+    window.addEventListener('keydown', (event) => {
+        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!overflow?.close({ restoreFocus: true })) closeMobileSidebar();
+        } else if (event.key === 'Tab') {
+            const controls = [...overlay.querySelectorAll(FOCUSABLE)]
+                .filter((element) => canFocus(element) && !overflow?.panel.contains(element));
+            if (overflow && !overflow.panel.classList.contains('hidden')) {
+                const links = [...overflow.panel.querySelectorAll(FOCUSABLE)].filter(canFocus);
+                controls.splice(controls.indexOf(overflow.toggle) + 1, 0, ...links);
+            }
+            if (controls.length === 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            const index = controls.indexOf(document.activeElement);
+            const next = index < 0
+                ? (event.shiftKey ? controls.length - 1 : 0)
+                : (index + controls.length + (event.shiftKey ? -1 : 1)) % controls.length;
+            controls[next].focus();
+        }
+    }, { capture: true, signal });
+
+    let swipe = null;
+    overlay.addEventListener('touchstart', (event) => {
+        swipe = null;
+        if (event.touches.length !== 1 || overflow?.panel.contains(event.target)) return;
+        const touch = event.touches[0];
+        swipe = { id: touch.identifier, x: touch.clientX, y: touch.clientY };
+    }, { passive: true, signal });
+    overlay.addEventListener('touchend', (event) => {
+        const start = swipe;
+        swipe = null;
+        if (!start || event.touches.length !== 0 || event.changedTouches.length !== 1) return;
+        const touch = event.changedTouches[0];
+        if (touch.identifier !== start.id) return;
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        if (dx <= -40 && -dx > Math.abs(dy) * 1.3) {
+            if (event.cancelable) event.preventDefault();
             closeMobileSidebar();
         }
-    };
-    const cancelSwipe = (input) => {
-        if (swipeInput !== input) return;
-        startX = null;
-        startY = null;
-        swipeInput = null;
-    };
-
-    // オーバーレイおよびサイドバーパネル内のどこからでも左スワイプで閉じられるようdocument全体で監視
-    document.addEventListener('pointerdown', (event) => {
-        if (!mobileSidebarOpen) return;
-        beginSwipe(event.clientX, event.clientY, 'pointer');
-    }, { signal });
-    document.addEventListener('pointerup', (event) => {
-        if (!mobileSidebarOpen) return;
-        finishSwipe(event.clientX, event.clientY, 'pointer');
-    }, { signal });
-    document.addEventListener('pointercancel', () => {
-        cancelSwipe('pointer');
-    }, { signal });
-
-    document.addEventListener('touchstart', (event) => {
-        if (!mobileSidebarOpen) return;
-        const touch = event.touches[0];
-        if (touch) beginSwipe(touch.clientX, touch.clientY, 'touch');
-    }, { passive: true, signal });
-    document.addEventListener('touchend', (event) => {
-        if (!mobileSidebarOpen) return;
-        const touch = event.changedTouches[0];
-        if (touch) finishSwipe(touch.clientX, touch.clientY, 'touch');
-    }, { passive: true, signal });
-    document.addEventListener('touchcancel', () => {
-        cancelSwipe('touch');
+    }, { passive: false, signal });
+    overlay.addEventListener('touchcancel', () => { swipe = null; }, { passive: true, signal });
+    window.addEventListener('resize', () => {
+        if (!isMobileSidebarViewport()) closeMobileSidebar();
     }, { passive: true, signal });
 }
 

@@ -7,6 +7,7 @@
   "repository": "https://github.com/Nyaitter/Client",
   "api_url": "https://api.nyaitter.jp/",
   "client_nap": "nyantorusabu/Client",
+  "sound_url": "https://sounds.nyaitter.jp/",
   "default_language": "ja",
   "language_packs": {
     "ja": "/langs/ja.json",

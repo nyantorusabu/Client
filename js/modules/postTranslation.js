@@ -53,10 +53,20 @@ export function setupPostTranslationNow(post, postBody, userCache) {
             const root = postBody.closest('[data-post-id]');
             if (root && typeof root.__finalizeSize === 'function') root.__finalizeSize();
         };
+        let reveal = null;
         toggle.addEventListener('click', (event) => {
             event.stopPropagation();
+            reveal?.cancel();
             showingTranslation = !showingTranslation;
             apply();
+            // 背景が透明な本文は旧スナップショットを残さず、新しい内容だけを表示する。
+            if (document.documentElement.dataset.uiStyle === 'modern'
+                && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                reveal = contentEl.animate?.([{ opacity: 0.72 }, { opacity: 1 }], {
+                    duration: 160,
+                    easing: 'ease-out',
+                });
+            }
         });
         bar.append(label, toggle);
         postBody.insertBefore(bar, postBody.firstChild);

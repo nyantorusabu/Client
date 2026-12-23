@@ -1,5 +1,6 @@
 import { t } from '../modules/i18n.js';
 import { trackModalOpen, trackModalClose } from '../modules/modalHistory.js';
+import { cancelModalClose } from '../modules/modalAnimate.js';
 import { ICONS } from '../icons.js';
 import { matchesMedia, normalizeToastDurationSeconds } from './helpers.js';
 import { getCurrentUser } from '../state.js';
@@ -9,30 +10,6 @@ import '../iconsExtra.js';
 
 export function getToastDurationMs() {
     return Math.round(normalizeToastDurationSeconds(getCurrentUser()?.settings?.toast_duration) * 1000);
-}
-
-export async function copyTextToClipboard(text) {
-    if (navigator.clipboard?.writeText) {
-        try {
-            await navigator.clipboard.writeText(text);
-            return;
-        } catch (_) {
-            // Fall through to the execCommand path below.
-        }
-    }
-
-    const textArea = document.createElement('textarea');
-    textArea.value = String(text);
-    textArea.setAttribute('readonly', '');
-    textArea.style.cssText =
-        'position:fixed;top:0;left:0;opacity:0;pointer-events:none;';
-    document.body.appendChild(textArea);
-    textArea.select();
-    const copied =
-        typeof document.execCommand === 'function' &&
-        document.execCommand('copy');
-    textArea.remove();
-    if (!copied) throw new Error('Clipboard API is not available');
 }
 
 // App Dialog System
@@ -137,7 +114,8 @@ function showNextAppDialog() {
     appDialog.input?.addEventListener('keydown', onInputKeyDown);
     document.addEventListener('keydown', onKeyDown);
 
-    trackModalOpen('app-dialog', () => onCancel());
+    cancelModalClose(appDialog.modal);
+    trackModalOpen('app-dialog', () => onCancel(), { reuse: true });
     appDialog.modal.classList.remove('hidden');
     if (isPrompt && appDialog.input) {
         appDialog.input.focus();
@@ -179,7 +157,7 @@ export async function downloadUserFile(key, fileName) {
         return;
     }
     try {
-        const response = await fetch(downloadUrl);
+        const response = await fetch(downloadUrl, { credentials: 'include', cache: 'no-store' });
         if (!response.ok) throw new Error(`Download failed: ${response.status}`);
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
@@ -252,6 +230,9 @@ function dismissToast(entry) {
     entry.leaving = true;
     activeToasts.delete(entry);
     entry.el.classList.add('is-leaving');
+    if (typeof entry.onDismiss === 'function') {
+        try { entry.onDismiss(); } catch (_) {}
+    }
     setTimeout(() => {
         entry.el.remove();
         layoutToasts();
@@ -292,7 +273,7 @@ function bindToastSwipe(entry) {
     let startY = 0;
     el.addEventListener('pointerdown', (event) => {
         if (!isToastDeckMode() || !el.classList.contains('is-front')) return;
-        if (event.target.closest('.nyaitter-toast-close')) return;
+        if (event.target.closest('.nyaitter-toast-close, .nyaitter-toast-actions button')) return;
         entry.dragging = true;
         entry.dragMoved = false;
         entry.markInteracted?.();
@@ -325,7 +306,7 @@ function bindToastSwipe(entry) {
  * 画面右上（モバイルでは上部）に表示するトースト通知。
  * タイトルと本文のほか、項目のリストも渡せる。
  */
-export function showToast(message, { title, body, items, duration, onClick, onInteract } = {}) {
+export function showToast(message, { title, body, items, actions, duration, onClick, onInteract, onDismiss } = {}) {
     if (typeof document === 'undefined') return;
     const effectiveDuration = duration ?? getToastDurationMs();
     const container = ensureToastContainer();
@@ -374,6 +355,26 @@ export function showToast(message, { title, body, items, duration, onClick, onIn
     row.appendChild(content);
     row.appendChild(closeButton);
     el.appendChild(row);
+    if (Array.isArray(actions) && actions.length > 0) {
+        const actionsEl = document.createElement('div');
+        actionsEl.className = 'nyaitter-toast-actions';
+        for (const action of actions) {
+            if (!action || typeof action.label !== 'string' || !action.label) continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = action.primary ? 'nui-button' : 'nui-button-secondary';
+            button.textContent = action.label;
+            button.addEventListener('click', (event) => {
+                event.stopPropagation();
+                dismissToast(entry);
+                if (typeof action.onClick === 'function') {
+                    try { action.onClick(); } catch (_) {}
+                }
+            });
+            actionsEl.appendChild(button);
+        }
+        if (actionsEl.childElementCount > 0) el.appendChild(actionsEl);
+    }
     container.appendChild(el);
 
     const entry = {
@@ -394,6 +395,7 @@ export function showToast(message, { title, body, items, duration, onClick, onIn
             }
         },
         onClick: typeof onClick === 'function' ? onClick : null,
+        onDismiss: typeof onDismiss === 'function' ? onDismiss : null,
         setOnClick(handler) {
             entry.onClick = typeof handler === 'function' ? handler : null;
             el.classList.toggle('is-clickable', entry.onClick !== null);

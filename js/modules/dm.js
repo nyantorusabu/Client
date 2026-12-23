@@ -57,10 +57,10 @@ import {
     getDmCacheKey,
 } from './cache.js';
 import { getScreenDataCache } from './auxiliaryCaches.js';
+import { avatarImageAttributes, userAvatarAttributes } from '../utils/userAvatar.js';
 import {
     escapeHTML,
     getUserDisplayId,
-    getUserIconUrl,
     getSafeHttpUrl,
     formatPostTimestamp,
     showAppAlert,
@@ -134,6 +134,7 @@ export async function loadDmEncryptedMedia(element) {
     const media = document.createElement(element.dataset.kind === 'audio' ? 'audio' : 'video');
     media.src = decrypted.url;
     media.controls = true;
+    if (media.tagName === 'VIDEO') media.playsInline = true;
     media.preload = 'metadata';
     element.replaceWith(media);
     media.play?.().catch(() => {});
@@ -143,14 +144,16 @@ export async function loadDmEncryptedMedia(element) {
 export async function uploadDmAttachments(dmId, files, memberIds, ensured) {
     const attachmentsData = [];
     const uploadedFileIds = [];
+    const viewerId = getCurrentUser()?.id;
     try {
         for (const file of files) {
             if (ensured) {
                 const { file: containerFile, meta } = await encryptDmAttachment(file, ensured);
                 const fileId = await uploadFileViaEdgeFunction(containerFile);
                 uploadedFileIds.push(fileId);
-                seedDmAttachment(fileId, meta, file);
-                attachmentsData.push({ id: fileId, e2e: { v: 1, kv: ensured.version } });
+                const attachment = { id: fileId, e2e: { v: 1, kv: ensured.version } };
+                if (viewerId === getCurrentUser()?.id) seedDmAttachment(dmId, attachment, meta, file);
+                attachmentsData.push(attachment);
             } else {
                 const fileId = await uploadFileViaEdgeFunction(file);
                 uploadedFileIds.push(fileId);
@@ -182,6 +185,62 @@ export async function ensureDmConversationKey(dmId, memberIds) {
     return ensured;
 }
 
+function renderDmBubble(content, { before = '', after = '' } = {}) {
+    return `<div class="dm-message">${before}<div class="dm-message-content">${content}</div>${after}</div>`;
+}
+
+function renderDmSenderAvatar(user, userId = user.id) {
+    return `<a href="#profile/${escapeHTML(String(userId))}" class="dm-user-link" tabindex="-1" aria-hidden="true">
+        <img ${rankAvatarAttributes(user)} ${userAvatarAttributes(user)} class="dm-message-icon" alt="">
+    </a>`;
+}
+
+function renderDmTypingRow(userId) {
+    const user = getAllUsersCache().get(userId) || {};
+    const template = document.createElement('template');
+    template.innerHTML = `<div class="dm-message-container received">
+        ${renderDmSenderAvatar(user, userId)}
+        <div class="dm-message-wrapper">
+            <div class="dm-message-meta"><a href="#profile/${userId}" class="dm-user-link dm-user-name">${getEmoji(escapeHTML(user.name || t('dm.unknown_name')))}</a></div>
+            <div class="dm-message-bubble-row">
+                ${renderDmBubble('<span class="dm-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>')}
+            </div>
+        </div>
+    </div>`;
+    return template.content.firstElementChild;
+}
+
+export function createDmTypingRenderer(typingPreview) {
+    const typingRows = new Map();
+    return (rows) => {
+        const view = typingPreview.parentElement;
+        const followsNewest = view.scrollTop >= -8;
+        const visible = rows.slice(0, 5);
+        const users = new Set(visible.map(({ userId }) => userId));
+        for (const [userId, { row }] of typingRows) {
+            if (users.has(userId)) continue;
+            row.remove();
+            typingRows.delete(userId);
+        }
+        visible.forEach(({ userId, text }, index) => {
+            let item = typingRows.get(userId);
+            if (!item) {
+                const row = renderDmTypingRow(userId);
+                const content = row.querySelector('.dm-message-content');
+                const draft = document.createTextNode('');
+                content.prepend(draft);
+                item = { row, draft };
+                typingRows.set(userId, item);
+            }
+            if (item.draft.data !== text) item.draft.data = text;
+            const current = typingPreview.children[index];
+            if (current !== item.row) typingPreview.insertBefore(item.row, current || null);
+        });
+        typingPreview.hidden = visible.length === 0;
+        if (followsNewest) view.scrollTop = 0;
+    };
+}
+
 export async function renderDmMessage(msg, dmId = null, visibleMessages = []) {
     const currentUserId = getCurrentUser()?.id;
     const decrypted = msg.e2e ? await dmE2EDecryptMessage(dmId, msg, currentUserId) : null;
@@ -207,9 +266,9 @@ export async function renderDmMessage(msg, dmId = null, visibleMessages = []) {
                 attachmentsHTML += await renderEncryptedDmAttachment(dmId, attachment);
                 continue;
             }
-            const safeAttachmentUrl = getSafeHttpUrl(globalThis.NyaitterClientConfig.userFileUrl(attachment.id));
+            const safeAttachmentUrl = getSafeHttpUrl(globalThis.NyaitterClientConfig.attachmentFileUrl(attachment.id));
             if (!safeAttachmentUrl) continue;
-            const publicURL = escapeHTML(safeAttachmentUrl);
+            const fileUrl = escapeHTML(safeAttachmentUrl);
             const previewURL = escapeHTML(
                 getAttachmentImagePreviewUrl(safeAttachmentUrl),
             );
@@ -219,14 +278,14 @@ export async function renderDmMessage(msg, dmId = null, visibleMessages = []) {
 
             let itemHTML = '<div class="attachment-item">';
             if (attachment.type === 'image') {
-                itemHTML += `<img src="${previewURL}" alt="${attachmentName}" class="attachment-image" loading="lazy" decoding="async" data-action="open-image" data-url="${publicURL}">`;
+                itemHTML += `<img src="${previewURL}" alt="${attachmentName}" class="attachment-image" loading="lazy" decoding="async" data-action="open-image" data-url="${fileUrl}">`;
             } else if (attachment.type === 'video') {
-                itemHTML += `<video src="${publicURL}" controls preload="metadata"></video>`;
+                itemHTML += `<video src="${fileUrl}" controls playsinline preload="metadata"></video>`;
             } else if (attachment.type === 'audio') {
-                itemHTML += `<audio src="${publicURL}" controls></audio>`;
+                itemHTML += `<audio src="${fileUrl}" controls></audio>`;
             }
 
-            itemHTML += `<a href="${publicURL}" class="attachment-download-link" data-action="download-attachment" data-url="${publicURL}" data-key="${escapeHTML(String(attachment.id))}" data-name="${attachmentName}">${getEmoji('📄')} ${attachmentName}</a>`;
+            itemHTML += `<a href="${fileUrl}" class="attachment-download-link" data-action="download-attachment" data-key="${escapeHTML(String(attachment.id))}" data-name="${attachmentName}">${getEmoji('📄')} ${attachmentName}</a>`;
             itemHTML += '</div>';
             attachmentsHTML += itemHTML;
         }
@@ -264,7 +323,7 @@ export async function renderDmMessage(msg, dmId = null, visibleMessages = []) {
                         ${msg.type === 'user' && !msg.deleted && !msg.deleted_at ? `<button class="edit-dm-msg-btn">${t('post.edit')}</button>` : ''}
                         <button class="delete-dm-msg-btn delete-btn">${t('post.delete')}</button>
                     </div>
-                    <div class="dm-message">${replyHtml}<div class="dm-message-content">${formattedContent}</div>${attachmentsHTML}</div>
+                    ${renderDmBubble(formattedContent, { before: replyHtml, after: attachmentsHTML })}
                 </div>
                 <div class="dm-message-meta">
                     ${readStatusHtml}
@@ -275,9 +334,7 @@ export async function renderDmMessage(msg, dmId = null, visibleMessages = []) {
     } else {
         const user = getAllUsersCache().get(msg.userid) || {};
         return `<div class="dm-message-container received" data-message-id="${escapeHTML(msg.id)}" data-message-userid="${escapeHTML(String(msg.userid ?? ''))}" data-message-created-at="${escapeHTML(String(msg.created_at || ''))}" data-reply-preview-safe="${msg.type === 'user' && !msg.e2e && !msg.deleted && !msg.deleted_at ? 'true' : 'false'}">
-            <a href="#profile/${user.id}" class="dm-user-link" tabindex="-1" aria-hidden="true">
-                <img ${rankAvatarAttributes(user)} src="${getUserIconUrl(user)}" class="dm-message-icon" alt="">
-            </a>
+            ${renderDmSenderAvatar(user, msg.userid)}
             <div class="dm-message-wrapper">
                 <div class="dm-message-meta">
                     <a href="#profile/${user.id}" class="dm-user-link dm-user-name">${getEmoji(escapeHTML(user.name || t('dm.unknown_name')))}</a>
@@ -289,7 +346,7 @@ export async function renderDmMessage(msg, dmId = null, visibleMessages = []) {
                     </div>
                 </div>
                 <div class="dm-message-bubble-row">
-                    <div class="dm-message">${replyHtml}<div class="dm-message-content">${formattedContent}</div>${attachmentsHTML}</div>
+                    ${renderDmBubble(formattedContent, { before: replyHtml, after: attachmentsHTML })}
                 </div>
             </div>
         </div>`;
@@ -496,8 +553,6 @@ export function closeDmMessageMenusOnScroll(scrollTarget) {
 export function positionDmMessageMenu(menu, menuButton) {
     const edgeMargin = 8;
     const gap = 6;
-    const scaleValue = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-scale'));
-    const scale = Number.isFinite(scaleValue) && scaleValue > 0 ? scaleValue : 1;
     const buttonRect = menuButton.getBoundingClientRect();
     const opensRightPreferred = menuButton
         .closest('.dm-message-container')
@@ -505,7 +560,7 @@ export function positionDmMessageMenu(menu, menuButton) {
 
     menu.classList.add('dm-message-menu-popover', 'is-visible');
     visibleDmMessageMenus.add(menu);
-    menu.style.maxWidth = `${Math.max(0, window.innerWidth - edgeMargin * 2) / scale}px`;
+    menu.style.maxWidth = `${Math.max(0, window.innerWidth - edgeMargin * 2)}px`;
 
     const menuRect = menu.getBoundingClientRect();
     const menuWidth = menuRect.width;
@@ -532,8 +587,8 @@ export function positionDmMessageMenu(menu, menuButton) {
     top = Math.max(edgeMargin, Math.min(top, window.innerHeight - menuHeight - edgeMargin));
 
     menu.classList.toggle('dm-message-menu-opens-right', opensRight);
-    menu.style.left = `${left / scale}px`;
-    menu.style.top = `${top / scale}px`;
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
     menu.style.right = 'auto';
     menu.style.bottom = 'auto';
 }
@@ -1066,15 +1121,15 @@ export async function handleDisbandDm(dmId, onComplete = null) {
 export function getDmRoomAvatarHtml(dm, otherUsers, currentUser) {
     const roomIcon = typeof dm?.icon_data === 'string' && dm.icon_data.trim() !== '' ? dm.icon_data.trim() : null;
     if (roomIcon) {
-        return `<img src="${escapeHTML(roomIcon)}" class="dm-list-item-avatar nui-avatar" alt="">`;
+        return `<img ${avatarImageAttributes(roomIcon)} class="dm-list-item-avatar nui-avatar" alt="">`;
     }
     const users = Array.isArray(otherUsers) ? otherUsers.filter(Boolean) : [];
     if (users.length === 0) {
         if (!currentUser) return '';
-        return `<img ${rankAvatarAttributes(currentUser)} src="${getUserIconUrl(currentUser)}" class="dm-list-item-avatar nui-avatar" alt="">`;
+        return `<img ${rankAvatarAttributes(currentUser)} ${userAvatarAttributes(currentUser)} class="dm-list-item-avatar nui-avatar" alt="">`;
     }
     if (users.length === 1) {
-        return `<img ${rankAvatarAttributes(users[0])} src="${getUserIconUrl(users[0])}" class="dm-list-item-avatar nui-avatar" alt="">`;
+        return `<img ${rankAvatarAttributes(users[0])} ${userAvatarAttributes(users[0])} class="dm-list-item-avatar nui-avatar" alt="">`;
     }
     const usersById = new Map(users.map((u) => [Number(u.id), u]));
     const orderedIds = Array.isArray(dm?.icon_member_ids) && dm.icon_member_ids.length > 0
@@ -1084,15 +1139,15 @@ export function getDmRoomAvatarHtml(dm, otherUsers, currentUser) {
     // グループの合成アイコンには重ね表示を付けない。
     if (picked.length <= 1) {
         const user = picked[0] || users[0];
-        return `<img src="${getUserIconUrl(user)}" class="dm-list-item-avatar nui-avatar" alt="">`;
+        return `<img ${userAvatarAttributes(user)} class="dm-list-item-avatar nui-avatar" alt="">`;
     }
     const subs = picked.slice(1);
     const subHtml = subs.length === 1
-        ? `<img src="${getUserIconUrl(subs[0])}" class="dm-composite-sub dm-composite-sub-right" alt="">`
-        : `<img src="${getUserIconUrl(subs[0])}" class="dm-composite-sub dm-composite-sub-center" alt="">
-            <img src="${getUserIconUrl(subs[1])}" class="dm-composite-sub dm-composite-sub-right" alt="">`;
+        ? `<img ${userAvatarAttributes(subs[0])} class="dm-composite-sub dm-composite-sub-right" alt="">`
+        : `<img ${userAvatarAttributes(subs[0])} class="dm-composite-sub dm-composite-sub-center" alt="">
+            <img ${userAvatarAttributes(subs[1])} class="dm-composite-sub dm-composite-sub-right" alt="">`;
     return `<div class="dm-group-avatar-composite">
-            <img src="${getUserIconUrl(picked[0])}" class="dm-composite-main" alt="">
+            <img ${userAvatarAttributes(picked[0])} class="dm-composite-main" alt="">
             ${subHtml}
         </div>`;
 }

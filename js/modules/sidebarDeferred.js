@@ -4,20 +4,20 @@ import { trackSearchComposition } from '../utils/searchIme.js';
 import { rankAvatarAttributes } from './rankAvatarIntegration.js';
 import {
     getCurrentUser,
-    getRecommendedUsersCache,
     setRecommendedUsersCache,
 } from '../state.js';
+import { loadRecommendedUsers } from './recommendedUsers.js';
 import { userIdListIncludes } from './cache.js';
 import { getEmoji } from './format.js';
 import { t } from './i18n.js';
+import { userAvatarAttributes } from '../utils/userAvatar.js';
 import {
     escapeHTML,
     getSafeHttpUrl,
-    getUserIconUrl,
     getUserDisplayId,
     matchesMedia,
 } from '../utils/helpers.js';
-import { fixedPanelOrigin, getAppScale, getVisualViewportSize, syncNavIndicator } from './sidebar.js';
+import { detachPanelToViewport, positionPanelInViewport, restoreDetachedPanel, restoreDetachedPanelsIn, syncNavIndicator } from './sidebar.js';
 import '../iconsExtra.js';
 
 function getSafeWidgetUrl(value) {
@@ -28,12 +28,12 @@ function getSafeWidgetUrl(value) {
     return '#';
 }
 
-let recommendedUsersRequest = null;
 let sidebarOverflowResizeHandler = null;
 let sidebarOverflowResizeTimer = null;
 let sidebarOverflowAbortController = null;
 let lastRightSidebarLinksHTML = null;
 let lastRecommendationsHTML = null;
+let lastRecommendationsViewer = null;
 
 export async function loadRightSidebar() {
     if (DOM.rightSidebar.searchWidget) {
@@ -60,32 +60,14 @@ export async function loadRightSidebar() {
         }
     }
 
-    let error = null;
-    if (getRecommendedUsersCache() === null) {
-        if (!recommendedUsersRequest) {
-            recommendedUsersRequest = globalThis.NyaitterClientInstance.users
-                .getRecommended({ limit: 3 })
-                .then(
-                    (data) => ({ data, error: null }),
-                    (error) => ({ data: null, error }),
-                )
-                .then((result) => {
-                    if (!result.error) {
-                        setRecommendedUsersCache(
-                            Array.isArray(result.data?.users) ? result.data.users : [],
-                        );
-                    }
-                    return result;
-                })
-                .finally(() => {
-                    recommendedUsersRequest = null;
-                });
-        }
-        const result = await recommendedUsersRequest;
-        error = result.error;
+    const viewer = getCurrentUser()?.id ?? null;
+    if (viewer !== lastRecommendationsViewer) {
+        lastRecommendationsViewer = viewer;
+        lastRecommendationsHTML = null;
+        DOM.rightSidebar.recommendations?.replaceChildren();
     }
-
-    const data = getRecommendedUsersCache() || [];
+    const data = await loadRecommendedUsers().catch(() => []);
+    if (data === null || viewer !== (getCurrentUser()?.id ?? null)) return;
     const widgetLinks = globalThis.NyaitterClientConfig?.widgetLinks;
     const linkItems = Array.isArray(widgetLinks) ? widgetLinks : [];
     if (DOM.rightSidebar.links) {
@@ -106,7 +88,7 @@ export async function loadRightSidebar() {
 
     const currentUser = getCurrentUser();
     const recommendedUsers = Array.isArray(data) ? data : [];
-    if (error || recommendedUsers.length === 0) {
+    if (recommendedUsers.length === 0) {
         if (DOM.rightSidebar.recommendations && lastRecommendationsHTML !== '') {
             lastRecommendationsHTML = '';
             DOM.rightSidebar.recommendations.innerHTML = '';
@@ -118,7 +100,7 @@ export async function loadRightSidebar() {
     recHTML += recommendedUsers
         .map((user) => `<div class="widget-item recommend-user">
                 <a href="#profile/${user.id}" class="profile-link" style="text-decoration:none; color:inherit; display:flex; align-items:center; gap:0.5rem;">
-                    <img ${rankAvatarAttributes(user)} src="${getUserIconUrl(user)}" class="user-icon" style="width:40px;height:40px;" alt="${escapeHTML(user.name)}'s icon">
+                    <img ${rankAvatarAttributes(user)} ${userAvatarAttributes(user)} class="user-icon" style="width:32px;height:32px;" alt="${escapeHTML(user.name)}'s icon">
                     <div>
                         <span>${getEmoji(escapeHTML(user.name))}</span>
                         <small style="color:var(--secondary-text-color); display:block;">${escapeHTML(getUserDisplayId(user))}</small>
@@ -182,6 +164,7 @@ export function setupSidebarOverflowMenu() {
     const menu = DOM.navMenuTop;
     const existingOverflow = menu?.querySelector('.nav-overflow-menu');
     if (existingOverflow && menu) {
+        restoreDetachedPanelsIn(existingOverflow);
         existingOverflow
             .querySelectorAll(':scope > .nav-overflow-panel > a.nav-item')
             .forEach((item) => menu.insertBefore(item, existingOverflow));
@@ -266,49 +249,14 @@ export function setupSidebarOverflowMenu() {
         overflow.classList.remove('is-open');
         sidebar?.classList.remove('sidebar-overflow-open');
         panel.classList.add('hidden');
+        restoreDetachedPanel(panel);
         toggle?.setAttribute('aria-expanded', 'false');
     };
 
     const positionOverflowPanel = () => {
         if (!toggle || panel.classList.contains('hidden')) return;
-        const edgeMargin = 8;
-        const gap = 6;
-        const scale = getAppScale();
-        const viewport = getVisualViewportSize();
-        const toggleRect = toggle.getBoundingClientRect();
-        const panelWidth = Math.min(
-            240,
-            Math.max(0, viewport.width - edgeMargin * 2),
-        );
-        panel.style.width = `${panelWidth / scale}px`;
-        panel.style.maxHeight = `${Math.max(0, viewport.height - edgeMargin * 2) / scale}px`;
-
-        // rect は視覚座標。判定は視覚座標に揃える。
-        // ガラスのナビ内では position:fixed の基準がナビになるため、
-        // style.top/left へ入れるときはナビの位置を差し引いてから scale で割り戻す。
-        const panelRect = panel.getBoundingClientRect();
-        const panelHeight = panelRect.height;
-        const panelWidthAfterLayout = panelRect.width;
-        const origin = fixedPanelOrigin(panel);
-        const originTop = origin ? origin.top : 0;
-        const originLeft = origin ? origin.left : 0;
-        let top = toggleRect.bottom + gap;
-        if (top + panelHeight > viewport.height - edgeMargin) {
-            top = toggleRect.top - panelHeight - gap;
-        }
-        top = Math.max(
-            edgeMargin,
-            Math.min(top, viewport.height - panelHeight - edgeMargin),
-        );
-        const left = Math.max(
-            edgeMargin,
-            Math.min(
-                toggleRect.left,
-                viewport.width - panelWidthAfterLayout - edgeMargin,
-            ),
-        );
-        panel.style.top = `${(top - originTop) / scale}px`;
-        panel.style.left = `${(left - originLeft) / scale}px`;
+        detachPanelToViewport(panel);
+        positionPanelInViewport(panel, toggle);
     };
 
     const toggleOverflow = () => {
