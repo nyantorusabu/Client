@@ -1,7 +1,7 @@
 import { t } from './i18n.js';
 import { DOM } from '../dom.js';
-import { getCurrentUser, setCurrentUser } from '../state.js';
-import { cacheUser, clearAccountLocalState, invalidateTimelinePageCache, invalidateDmCaches } from './cache.js';
+import { getCurrentUser, setCurrentUser, setRecommendedUsersCache, getDmUnreadCounts } from '../state.js';
+import { cacheUser, clearAccountLocalState, clearAccountPageCaches, clearAccountViewerCaches, invalidateTimelinePageCache, invalidateDmCaches } from './cache.js';
 import { applyInterfaceTheme } from './theme.js';
 import { router } from '../router.js';
 import { subscribeToChanges, unsubscribeFromChanges } from './realtimeClient.js';
@@ -12,6 +12,39 @@ export const ACCOUNT_LIST_STORAGE_KEY = 'nyaitter_accounts';
 
 let sessionCheckGeneration = 0;
 let freezeScreen;
+// 閲覧制限中も Stage だけはゲストに許可するかどうか（サーバーの案内に従う）。
+let guestStageAllowedPolicy = false;
+
+export function isGuestStageRouteHash(hash = '') {
+    const value = String(hash || '');
+    return value === '#stages' || /^#stage\/[a-f0-9-]+$/i.test(value) || /^#call\/stage\/[^/?#]+$/i.test(value);
+}
+
+// 閲覧制限中のゲストが Stage の画面を開こうとしたときだけ通す。
+export function enterGuestStageRouteIfAllowed() {
+    const root = document.documentElement;
+    if (root.dataset.guestAccess !== 'blocked' || !guestStageAllowedPolicy) return false;
+    if (!isGuestStageRouteHash(window.location.hash || '')) return false;
+    root.dataset.guestAccess = 'ready';
+    root.dataset.stageGuestOnly = 'true';
+    DOM.loginBanner?.classList.toggle('hidden', false);
+    globalThis.closeNyaitterLoginModal?.();
+    applyInterfaceTheme();
+    syncAdvancedThemeSession();
+    showLoading(false);
+    return true;
+}
+
+// Stage 以外の画面へ移ったら、通常の閲覧制限の画面に戻す。
+export function leaveGuestStageRoute() {
+    const root = document.documentElement;
+    if (root.dataset.stageGuestOnly !== 'true') return false;
+    if (isGuestStageRouteHash(window.location.hash || '')) return false;
+    delete root.dataset.stageGuestOnly;
+    root.dataset.guestAccess = 'blocked';
+    void checkSession();
+    return true;
+}
 
 // 進行中のセッション確認の結果を捨てる。アカウント切り替えの開始時に使う。
 export function invalidateSessionCheck() {
@@ -189,6 +222,16 @@ export async function checkSession({
             if (generation !== sessionCheckGeneration) return getCurrentUser();
             freezeScreen?.hideFreezeScreen();
             setCurrentUser(null);
+            setRecommendedUsersCache(null);
+            getDmUnreadCounts().clear();
+            try {
+                const { clearPresenceCache } = await import('./presence.js');
+                clearPresenceCache();
+            } catch (_) {}
+            try {
+                const { setPushCurrentUser } = await import('./dmCrypto.js');
+                await setPushCurrentUser(null);
+            } catch (_) {}
             unsubscribeFromChanges();
             // No persisted allow decision: a server can turn guest access off at any time.
             const response = await globalThis.NyaitterClientInstance.auth.getProvidersResponse();
@@ -200,6 +243,21 @@ export async function checkSession({
             }
             if (generation !== sessionCheckGeneration) return getCurrentUser();
             const restricted = policy.guestBrowsingAllowed === false;
+            guestStageAllowedPolicy = policy.stageGuestAllowed === true;
+            root.dataset.stageGuestAllowed = guestStageAllowedPolicy ? 'true' : 'false';
+            if (restricted && guestStageAllowedPolicy && isGuestStageRouteHash(window.location.hash || '')) {
+                root.dataset.guestAccess = 'ready';
+                root.dataset.stageGuestOnly = 'true';
+                DOM.loginBanner?.classList.toggle('hidden', false);
+                applyInterfaceTheme();
+                syncAdvancedThemeSession();
+                if (typeof onSessionReady === 'function') {
+                    await onSessionReady(null);
+                }
+                if (route) await router();
+                return null;
+            }
+            delete root.dataset.stageGuestOnly;
             root.dataset.guestAccess = restricted ? 'blocked' : 'ready';
             DOM.loginBanner?.classList.toggle('hidden', restricted);
             applyInterfaceTheme();
@@ -222,15 +280,35 @@ export async function checkSession({
 
         const previousUser = getCurrentUser();
         if (previousUser?.id != null && Number(previousUser.id) !== Number(userData.id)) {
+            // アカウント切替時は前の利用者のソケットを閉じ、切替後に張り直す。
+            unsubscribeFromChanges();
             // アカウント切替時は前の利用者の翻訳キャッシュを消す。
             try {
                 const { clearTranslationCache } = await import('./translateText.js');
                 clearTranslationCache();
             } catch (_) {}
+            // 前の利用者のページキャッシュは消し、下書きは残す。
+            clearAccountPageCaches(previousUser.id);
+            await clearAccountViewerCaches();
+            setRecommendedUsersCache(null);
+            getDmUnreadCounts().clear();
+            try {
+                const { clearPresenceCache } = await import('./presence.js');
+                clearPresenceCache();
+            } catch (_) {}
+            try {
+                const { clearDmKeyMemory } = await import('./dmCrypto.js');
+                clearDmKeyMemory(previousUser.id);
+            } catch (_) {}
         }
 
         setCurrentUser(userData);
+        delete root.dataset.stageGuestOnly;
         root.dataset.guestAccess = userData.freeze ? 'frozen' : 'ready';
+        try {
+            const { setPushCurrentUser } = await import('./dmCrypto.js');
+            await setPushCurrentUser(userData.id);
+        } catch (_) {}
         cacheUser(userData);
         if (userData.freeze) {
             freezeScreen ??= await import('./freezeScreen.js');
