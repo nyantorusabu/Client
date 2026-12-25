@@ -67,7 +67,7 @@ import {
     scrollActiveScreenToTop,
 } from './modules/scroll.js';
 import { setZoomOrigin } from './screenManager.js';
-import { goToLoginPage } from './modules/auth.js';
+import { goToLoginPage, enterGuestStageRouteIfAllowed, leaveGuestStageRoute } from './modules/auth.js';
 import {
     getSafeHttpUrl,
     copyTextToClipboard,
@@ -235,6 +235,8 @@ export function setupGlobalEventListeners() {
     // サーバー設定取得前に描画するとCDNのbase URLが未確定のまま画像URLを組んでしまう。
     window.addEventListener('hashchange', () => {
         if (!globalThis.NyaitterServerStatus) return;
+        enterGuestStageRouteIfAllowed();
+        if (leaveGuestStageRoute()) return;
         router();
     });
 
@@ -647,11 +649,15 @@ function handleGlobalClick(e) {
         const activeHash = window.location.hash || '';
         const dmId = activeHash.startsWith('#dm/') ? decodeURIComponent(activeHash.substring(4)) : getActiveDmId();
         if (dmId && container?.dataset.messageId) {
-            import('./screens/dmScreen.js').then(({ showDmConversation }) => {
+            import('./screens/dmScreen.js').then(async ({ showDmConversation }) => {
                 if (!container.isConnected || window.location.hash !== activeHash) return;
+                const dm = await loadDmModule();
+                const loadedMessage = typeof dm.findLoadedDmMessage === 'function'
+                    ? dm.findLoadedDmMessage(dmId, container.dataset.messageId)
+                    : null;
                 openDmEditModal(dmId, container.dataset.messageId, async () => {
                     if (window.location.hash === activeHash) await showDmConversation(dmId);
-                });
+                }, loadedMessage);
             });
         }
         return;
