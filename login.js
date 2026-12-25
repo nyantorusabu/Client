@@ -908,18 +908,30 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
     }
   }
 
+  function ensureGuestStageEntry() {
+    if (document.documentElement.dataset.stageGuestAllowed !== 'true') return;
+    if (!loginProviderButtons || document.getElementById('guest-stage-entry')) return;
+    const link = document.createElement('a');
+    link.id = 'guest-stage-entry';
+    link.className = 'login-provider-btn';
+    link.href = '#stages';
+    link.textContent = lt('stage.guest_entry_button');
+    loginProviderButtons.appendChild(link);
+  }
+
   function showProviderSelect() {
     hideAllPanels();
     hideTurnstile();
     authProviderSelect?.classList.remove('hidden');
     loginBackBtn?.classList.add('hidden');
+    const guestHome = loginModal.hasAttribute('data-guest-landing')
+      && document.documentElement.dataset.guestAccess === 'blocked';
     if (loginTitle) {
-      const guestHome = loginModal.hasAttribute('data-guest-landing')
-        && document.documentElement.dataset.guestAccess === 'blocked';
       loginTitle.textContent = guestHome ? 'Welcome to Nyaitter!' : lt('login.title.select');
     }
     hideMessages();
     presentGuestHome();
+    if (guestHome) ensureGuestStageEntry();
   }
 
   function showTurnstileOnlyScreen() {
@@ -1223,6 +1235,8 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
   function closeLoginModal() {
     if (!loginModal) return;
     if (document.documentElement.dataset.guestAccess === 'blocked' && !getCurrentUser?.()) return;
+    // ログインを中断したら、デバイスコードの承認も持ち越さない。
+    clearPendingDeviceLoginCode();
     const onCancel = modeOnCancel;
     clearLinkReturn();
     resetLoginModal();
@@ -1235,6 +1249,10 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
   }
 
   openLoginModalImpl = openLoginModal;
+  window.closeNyaitterLoginModal = () => {
+    if (loginModal?.classList.contains('hidden')) return;
+    try { closeLoginModal(); } catch (_) {}
+  };
   signupInviteInput?.addEventListener('input', () => {
     signupInviteInput.removeAttribute('aria-invalid');
   });
@@ -1312,13 +1330,21 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
       window.dispatchEvent(new CustomEvent('nyaitter:login-success'));
     }
 
-    let pendingDeviceCode = null;
-    try {
-      pendingDeviceCode = sessionStorage.getItem(DEVICE_LOGIN_CODE_KEY);
-      if (pendingDeviceCode) sessionStorage.removeItem(DEVICE_LOGIN_CODE_KEY);
-    } catch (_) {}
+    const pendingDeviceCode = readPendingDeviceLoginCode();
     if (pendingDeviceCode) {
-      void openDeviceLoginApprovalForCode(pendingDeviceCode);
+      clearPendingDeviceLoginCode();
+      void (async () => {
+        // コードを入れたときにログインしていた利用者と違う場合は、承認を開かない。
+        if (pendingDeviceCode.userId != null) {
+          let currentUserId = null;
+          try {
+            const me = await globalThis.NyaitterClientInstance.auth.getMe();
+            currentUserId = me?.user?.id ?? me?.id ?? null;
+          } catch (_) {}
+          if (Number(currentUserId) !== Number(pendingDeviceCode.userId)) return;
+        }
+        await openDeviceLoginApprovalForCode(pendingDeviceCode.code);
+      })();
     }
   }
 
@@ -2261,6 +2287,38 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
   // --- Device Login URL Handling ---
   const DEVICE_LOGIN_CODE_KEY = 'nyaitter_device_login_code';
 
+  // 保存されたデバイスコードと、コードを入れたときの利用者を読む。
+  // 旧形式（コードだけの文字列）も読める。
+  function readPendingDeviceLoginCode() {
+    let raw = null;
+    try {
+      raw = sessionStorage.getItem(DEVICE_LOGIN_CODE_KEY);
+    } catch (_) {}
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.code === 'string') {
+        return { code: parsed.code, userId: parsed.userId ?? null };
+      }
+    } catch (_) {}
+    return { code: raw, userId: null };
+  }
+
+  function storePendingDeviceLoginCode(code, userId) {
+    try {
+      sessionStorage.setItem(
+        DEVICE_LOGIN_CODE_KEY,
+        JSON.stringify({ code, userId: userId ?? null }),
+      );
+    } catch (_) {}
+  }
+
+  function clearPendingDeviceLoginCode() {
+    try {
+      sessionStorage.removeItem(DEVICE_LOGIN_CODE_KEY);
+    } catch (_) {}
+  }
+
   async function openDeviceLoginApprovalForCode(code) {
     const authModule = await import('./js/modules/auth.js').catch(() => null);
     if (!authModule) return;
@@ -2287,9 +2345,7 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
       await openDeviceLoginApprovalForCode(code);
       return;
     }
-    try {
-      sessionStorage.setItem(DEVICE_LOGIN_CODE_KEY, code);
-    } catch (_) {}
+    storePendingDeviceLoginCode(code, user?.id ?? null);
     await openLoginModal({ existingAccountOnly: true });
   }
 
@@ -2581,7 +2637,7 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
   // Handle OAuth redirect callbacks.
   function clearOAuthCallbackQuery() {
     const url = new URL(window.location.href);
-    ['oauth', 'code', 'state', 'error', 'error_description', 'error_uri', 'session_state'].forEach((key) => {
+    ['oauth', 'code', 'state', 'error', 'error_description', 'error_uri', 'session_state', 'token', 'provider', 'server_url'].forEach((key) => {
       url.searchParams.delete(key);
     });
     window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
@@ -2802,6 +2858,7 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
       takeExistingLoginRedirect();
       // コード無しでログインコールバックへ戻った場合は連携が中断されたとみなし、意図を破棄する。
       if (hash.includes('login-callback') && readLinkIntent()) clearLinkIntent();
+      if (hash.includes('login-callback') || fullUrl.searchParams.has('error')) clearOAuthCallbackQuery();
       return false;
     }
 
@@ -2821,6 +2878,7 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
         }
         if (!data.success) throw new Error(modeFailedMessage());
 
+        clearOAuthCallbackQuery();
         window.location.hash = '#';
         finishModeAction({
           name: linkIntent.provider || 'nyaitter',
@@ -2829,6 +2887,8 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
         return true;
       } catch (error) {
         showLoading(false);
+        clearOAuthCallbackQuery();
+        window.location.hash = '#';
         clearLinkIntent();
         await openLoginModal({ existingAccountOnly });
         showError(error.message || lt('login.link_process_failed'));
@@ -2853,11 +2913,15 @@ function setupLoginModalNow(getCurrentUser, createProviderIcon) {
       if (data.approval_required || data.recovery_waiting) data = await completeApprovedLogin(data);
       if (!data.success) throw new Error(lt('login.session_failed'));
 
+      // Clear callback url params
+      clearOAuthCallbackQuery();
       window.location.hash = takeGuestReturn();
       finishLogin();
       return true;
     } catch (error) {
       showLoading(false);
+      clearOAuthCallbackQuery();
+      window.location.hash = '#';
       await openLoginModal({ existingAccountOnly });
       showError(error.message || lt('login.process_failed'));
       return true;
