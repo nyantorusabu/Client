@@ -58,7 +58,7 @@ import { applyDataSaverRealtimePreference, unsubscribeFromChanges } from '../mod
 import { refreshMarkdownContentEditors } from '../modules/editor.js';
 import { renderNyarkDown } from '../modules/nyarkdown.js';
 import { isSafeWebUrl } from '../modules/safeUrl.js';
-import { getDmKeyState } from '../modules/dmCrypto.js';
+import { getDmKeyState, hasStoredDmKeyCode } from '../modules/dmCrypto.js';
 import { renderDmKeyCode } from '../modules/dmKeyCode.js';
 import { router } from '../router.js';
 import {
@@ -73,10 +73,13 @@ import { readSettingsForm, getCustomColorsFromInputs } from './settings/formMode
 import { t, getLanguage, getAvailableLanguages, languageName, setLanguage } from '../modules/i18n.js';
 import { rebuildSettings, bindSettingsDiscovery, bindSettingsNetworkUsage, syncSettingsMenu } from './settings/redesign.js';
 import { bindSettingsStatus } from './settings/status.js';
+import { bindSettingsTrustFactors } from './settings/trustFactors.js';
 import { bindSettingsSignupInvites } from './settings/signupInvites.js';
 import { bindGithubApplication, requestContributorStatus } from './settings/contributorBadge.js';
 import { bindSettingsDisplayRanks } from './settings/displayRanks.js';
 import { bindSettingsHandleEditor, bindSettingsProfileEditor } from './settings/profileEditor.js';
+import { mountSoundSettings } from '../modules/mcs/sound/soundSettingsView.js';
+import { mountPrivacyPanel } from '../modules/mcs/message/privacyView.js';
 import { DEFAULT_HOME_TABS, getSavedHomeTabs, getSavedHomeGroupTabs, sortHomeGroupsByOrder } from './settings/homeTabs.js';
 import { ALL_HOME_TABS } from './settings/homeTabDefinitions.js';
 import { ALL_SIDEBAR_ITEMS, SIDEBAR_ITEM_KEYS, DEFAULT_SIDEBAR, getSavedSideMenu, writeSideMenuMirror, isSidebarItemAvailable } from '../modules/sidebar.js';
@@ -504,6 +507,7 @@ export async function showSettingsScreen(
                 <a href="#settings/privacy" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="privacy">${t('settings.nav.privacy')}</a>
                 <a href="#settings/ui" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="ui">${t('settings.ui.font_title')}</a>
                 <a href="#settings/notifications" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="notifications">${t('nav.notifications')}</a>
+                <a href="#settings/sound" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="sound">${t('settings.group.sound.title')}</a>
                 <a href="#settings/storage" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="storage">${t('settings.group.storage.title')}</a>
                 <a href="#settings/apps" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="apps">${t('settings.group.apps.title')}</a>
                 <a href="#settings/api" class="settings-group-button nui-nav-item" data-nui="nav-item" data-settings-group="api">API / Bot</a>
@@ -645,6 +649,9 @@ export async function showSettingsScreen(
                     <fieldset class="nui-card settings-dm-key-code"><legend>${t('settings.dm_key_code.title')}</legend>
                         <button type="button" id="setting-dm-key-code-change-btn" class="settings-bot-secondary-button nui-button-secondary">${t('settings.dm_key_code.change')}</button>
                         <button type="button" id="setting-dm-key-code-reset-btn" class="settings-bot-secondary-button nui-button-secondary">${t('settings.dm_key_code.reset')}</button>
+                    </fieldset>
+                    <fieldset class="nui-card settings-message-privacy"><legend>${t('mcsmsg.privacy.title')}</legend>
+                        <div id="settings-message-privacy-root"></div>
                     </fieldset>
                     ${Boolean(getCurrentUser()?.is_imposter || getCurrentUser()?.auth_provider === 'imposter' || getCurrentUser()?.settings?.imposter?.parent_id) ? '' : `
                     <fieldset class="nui-card settings-login-security"><legend>${t('settings.security.login_safety')}</legend>
@@ -805,6 +812,9 @@ export async function showSettingsScreen(
                         <span>${t('helpers.unit_seconds')}</span>
                     </div>
                 </section>
+                <section class="nui-section settings-group-panel" data-settings-panel="sound" hidden>
+                    <div id="settings-sound-root"></div>
+                </section>
                 <section class="nui-section settings-group-panel" data-settings-panel="imposter" hidden>
                     <section class="nui-section settings-imposter" aria-labelledby="settings-imposter-title">
                         <h4 class="nui-section-title" id="settings-imposter-title">${t('settings.group.imposter.title')}</h4>
@@ -918,6 +928,19 @@ export async function showSettingsScreen(
                     <h3 id="edit-app-scopes-title" class="nui-modal-title">${t('settings.apps.change_permissions')}</h3>
                     <p class="settings-help-text nui-help-text">${t('settings.apps.select_permissions')}</p>
                     <div id="edit-app-scopes-container" style="margin: 1.25rem 0; max-height: 272px; overflow-y: auto;"></div>
+                    <div id="edit-app-scopes-new-token-box" class="settings-bot-new-key-box" hidden>
+                        <div class="settings-bot-new-key-header">
+                            <strong>${t('settings.api.created')}</strong>
+                            <p class="settings-bot-new-key-warning">${t('settings.api.key_once')}</p>
+                        </div>
+                        <div class="settings-bot-new-key-display">
+                            <input type="text" id="edit-app-scopes-new-token-value" class="nui-input" readonly spellcheck="false" autocomplete="off">
+                            <button type="button" id="edit-app-scopes-copy-token-btn" class="settings-bot-copy-button nui-button">${t('common.copy')}</button>
+                        </div>
+                        <div style="margin-top: 0.5rem; text-align: right;">
+                            <button type="button" id="edit-app-scopes-close-token-btn" class="settings-bot-secondary-button nui-button-secondary">${t('common.done')}</button>
+                        </div>
+                    </div>
                     <div class="nui-actions" style="margin-top: 1.25rem; display: flex; gap: 0.5rem; justify-content: flex-end;">
                         <button type="button" id="edit-app-scopes-cancel-btn" class="login-secondary-button nui-button-secondary">${t('common.cancel')}</button>
                         <button type="button" id="edit-app-scopes-save-btn" class="settings-primary-button nui-button">${t('common.save')}</button>
@@ -1622,7 +1645,10 @@ export async function showSettingsScreen(
         });
     };
     document.getElementById('setting-dm-key-code-change-btn')?.addEventListener('click', async () => {
-        const state = await getDmKeyState(getCurrentUser().id);
+        const userId = getCurrentUser().id;
+        const state = await getDmKeyState(userId);
+        // 導出鍵だけで開いた端末は、先にコードを入力してもらう。
+        const nextState = state === 'ready' && !hasStoredDmKeyCode(userId) ? 'unlock' : state;
         const flows = {
             ready: { mode: 'change', done: 'settings.dm_key_code.changed' },
             setup: { mode: 'setup', done: 'settings.dm_key_code.changed', nextMode: 'change' },
@@ -1630,7 +1656,7 @@ export async function showSettingsScreen(
             unavailable: { mode: 'unlock', done: 'settings.dm_key_code.changed', nextMode: 'change' },
             locked: { mode: 'locked', done: 'settings.dm_key_code.reset_done' },
         };
-        const flow = flows[state];
+        const flow = flows[nextState];
         if (flow) openDmKeyCodeModal(flow.mode, t(flow.done), flow.nextMode ?? null);
     });
     document.getElementById('setting-dm-key-code-reset-btn')?.addEventListener('click', async () => {
@@ -1782,6 +1808,13 @@ export async function showSettingsScreen(
         const saveBtn = document.getElementById('edit-app-scopes-save-btn');
         const cancelBtn = document.getElementById('edit-app-scopes-cancel-btn');
         const closeBtn = modal.querySelector('.modal-close-btn');
+        const newTokenBox = document.getElementById('edit-app-scopes-new-token-box');
+        const newTokenValue = document.getElementById('edit-app-scopes-new-token-value');
+        const copyTokenBtn = document.getElementById('edit-app-scopes-copy-token-btn');
+        const closeTokenBtn = document.getElementById('edit-app-scopes-close-token-btn');
+        if (newTokenBox) newTokenBox.hidden = true;
+        if (newTokenValue) newTokenValue.value = '';
+        if (copyTokenBtn) copyTokenBtn.textContent = t('common.copy');
 
         if (appTitle) appTitle.textContent = t('settings.apps.permissions_title', { name: app.app_name || t('settings.apps.app') });
 
@@ -1812,6 +1845,8 @@ export async function showSettingsScreen(
 
         const closeModal = () => {
             modal.classList.add('hidden');
+            if (newTokenBox) newTokenBox.hidden = true;
+            if (newTokenValue) newTokenValue.value = '';
         };
 
         const handleSave = async () => {
@@ -1825,15 +1860,24 @@ export async function showSettingsScreen(
             });
 
             try {
-                const { error } = await globalThis.NyaitterClientInstance.nyaitterAuth.updateAuthorizedApp(app.id, selectedScopes).then(
-                    () => ({ error: null }),
-                    (error) => ({ error }),
+                const { data, error } = await globalThis.NyaitterClientInstance.nyaitterAuth.updateAuthorizedApp(app.id, selectedScopes).then(
+                    (data) => ({ data, error: null }),
+                    (error) => ({ data: null, error }),
                 );
                 if (error) {
                     showAppAlert(t('settings.apps.permissions_update_failed', { message: error.message }));
                     return;
                 }
-                closeModal();
+                const accessToken = typeof data?.app?.access_token === 'string' ? data.app.access_token : '';
+                if (accessToken) {
+                    if (newTokenValue) newTokenValue.value = accessToken;
+                    if (newTokenBox) {
+                        newTokenBox.hidden = false;
+                        newTokenBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }
+                } else {
+                    closeModal();
+                }
                 if (typeof onUpdated === 'function') await onUpdated();
             } finally {
                 saveBtn.disabled = false;
@@ -1844,6 +1888,26 @@ export async function showSettingsScreen(
         if (closeBtn) closeBtn.onclick = closeModal;
         if (cancelBtn) cancelBtn.onclick = closeModal;
         if (saveBtn) saveBtn.onclick = handleSave;
+        if (copyTokenBtn) {
+            copyTokenBtn.onclick = async () => {
+                if (!newTokenValue?.value) return;
+                try {
+                    await copyTextToClipboard(newTokenValue.value);
+                    copyTokenBtn.textContent = t('common.copied');
+                    setTimeout(() => {
+                        if (copyTokenBtn) copyTokenBtn.textContent = t('common.copy');
+                    }, 2000);
+                } catch (_) {
+                    newTokenValue.select();
+                    document.execCommand('copy');
+                    copyTokenBtn.textContent = t('common.copied');
+                    setTimeout(() => {
+                        if (copyTokenBtn) copyTokenBtn.textContent = t('common.copy');
+                    }, 2000);
+                }
+            };
+        }
+        if (closeTokenBtn) closeTokenBtn.onclick = closeModal;
         modal.classList.remove('hidden');
     };
 
@@ -1913,7 +1977,7 @@ export async function showSettingsScreen(
             iconDiv.className = 'nyauth-settings-app-icon';
             if (app.app_icon_url) {
                 const img = document.createElement('img');
-                img.src = escapeHTML(getSafeHttpUrl(app.app_icon_url));
+                img.src = getSafeHttpUrl(app.app_icon_url);
                 img.alt = app.app_name;
                 img.style.cssText = 'width: 35.2px; height: 35.2px; border-radius: 8px; object-fit: cover;';
                 iconDiv.appendChild(img);
@@ -2905,10 +2969,15 @@ export async function showSettingsScreen(
         }
     }
 
+    let soundPickerCleanup = null;
+    let messagePrivacyCleanup = null;
+    settingsScreenContext?.addCleanup(() => { soundPickerCleanup?.(); soundPickerCleanup = null; });
+    settingsScreenContext?.addCleanup(() => { messagePrivacyCleanup?.destroy?.(); messagePrivacyCleanup = null; });
     const selectSettingsGroup = (group, requestedBadge = null) => {
         const resolved = group === 'connection' ? 'usage' : group;
         const isCategory = Boolean(SETTINGS_CATEGORY_DETAILS[resolved]);
         const activeGroup = (SETTINGS_GROUP_DETAILS[resolved] || isCategory) ? resolved : 'overview';
+        const menuGroup = activeGroup === 'status-factors' ? 'status' : activeGroup;
         const details = SETTINGS_GROUP_DETAILS[activeGroup] || SETTINGS_CATEGORY_DETAILS[activeGroup];
         const title = document.getElementById('settings-group-title');
         if (title) {
@@ -2923,10 +2992,10 @@ export async function showSettingsScreen(
         }
         const backButton = document.getElementById('settings-back-btn');
         if (backButton) backButton.hidden = activeGroup === 'overview';
-        syncSettingsMenu(document, activeGroup);
+        syncSettingsMenu(document, menuGroup);
 
         document.querySelectorAll('.settings-group-button').forEach((button) => {
-            const active = button.dataset.settingsGroup === activeGroup;
+            const active = button.dataset.settingsGroup === menuGroup;
             button.classList.toggle('active', active);
             if (active) button.setAttribute('aria-current', 'page');
             else button.removeAttribute('aria-current');
@@ -2953,6 +3022,26 @@ export async function showSettingsScreen(
             void loadBlockedUsers();
         }
         if (activeGroup === 'notifications') void loadPushSettingsState();
+        const soundHost = document.getElementById('settings-sound-root');
+        if (activeGroup === 'sound') {
+            if (soundHost && !soundPickerCleanup) soundPickerCleanup = mountSoundSettings(soundHost);
+        } else if (soundPickerCleanup) {
+            soundPickerCleanup(); soundPickerCleanup = null;
+            soundHost?.replaceChildren();
+        }
+        const messagePrivacyHost = document.getElementById('settings-message-privacy-root');
+        if (activeGroup === 'privacy') {
+            if (messagePrivacyHost && !messagePrivacyCleanup) {
+                messagePrivacyCleanup = mountPrivacyPanel(messagePrivacyHost, {
+                    confirm: (message) => showAppConfirm(message),
+                    toast: (message) => showToast(message),
+                });
+            }
+        } else if (messagePrivacyCleanup) {
+            messagePrivacyCleanup.destroy?.();
+            messagePrivacyCleanup = null;
+            messagePrivacyHost?.replaceChildren();
+        }
         if (activeGroup === 'storage') void loadUserStorage();
         if (activeGroup === 'apps') {
             void loadGithubApplication();
@@ -2969,6 +3058,7 @@ export async function showSettingsScreen(
             void loadSettingsStatus();
             void loadSettingsDisplayRanks();
         }
+        if (activeGroup === 'status-factors') void loadSettingsTrustFactors();
     };
 
     const dangerZone = document.querySelector('.settings-danger-zone');
@@ -2996,6 +3086,7 @@ export async function showSettingsScreen(
     const signupInvites = bindSettingsSignupInvites(settingsRoot, settingsScreenContext);
     disposeSettingsSignupInvites = signupInvites.dispose;
     const loadSettingsStatus = bindSettingsStatus(settingsRoot, settingsScreenContext);
+    const loadSettingsTrustFactors = bindSettingsTrustFactors(settingsRoot, settingsScreenContext);
     const loadSettingsDisplayRanks = bindSettingsDisplayRanks(settingsRoot, settingsScreenContext, () => requestSettingsSave(document.getElementById('settings-form')));
     const loadProfileBadges = bindSettingsProfileEditor(settingsRoot,
         () => requestSettingsSave(document.getElementById('settings-form')),
