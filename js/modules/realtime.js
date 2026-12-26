@@ -75,7 +75,7 @@ import { t } from './i18n.js';
 
 import { trackRealtimeUsage } from './networkUsage.js';
 import { applyDmUnreadEvent } from './dmUnread.js';
-import { clearDmTypingSender, dispatchDmTyping } from './dmTyping.js';
+import { emitDmEvent } from './mcs/message/bridge.js';
 import {
     getCurrentUser,
     getRealtimeChannel,
@@ -92,7 +92,6 @@ import {
     setRealtimeAuthKey,
     getRealtimeSummaryFreshTimer,
     setRealtimeSummaryFreshTimer,
-    getActiveDmId,
 } from '../state.js';
 import { showToast, showAppAlert } from '../utils/helpers.js';
 import { isDataSaverEnabled } from './theme.js';
@@ -104,37 +103,6 @@ import {
     registerDisplayedPostElement,
     unregisterDisplayedPostElement,
 } from './cache.js';
-// DM の表示反映はその会話を開いているときだけ行うため、
-// 開いていない間は読み込まない。開いているかの判定は dm.js 側でも行う。
-const appendRealtimeDmMessage = async (dmId, message, sender = null) => {
-    if (!message?.id) return;
-    if (String(getActiveDmId() || '') !== String(dmId || '')) return;
-    if (window.location.hash !== `#dm/${encodeURIComponent(String(dmId))}`) return;
-    const module = await import('./dm.js');
-    return module.appendRealtimeDmMessage(dmId, message, sender);
-};
-const updateRealtimeDmMessage = async (dmId, message) => {
-    if (!message?.id) return;
-    if (window.location.hash !== `#dm/${encodeURIComponent(String(dmId))}`) return;
-    const module = await import('./dm.js');
-    return module.updateRealtimeDmMessage(dmId, message);
-};
-// 一覧が表示中なら、届いたメッセージでプレビューを更新する。
-// 暗号化メッセージは復号できた本文を出し、できなければ到着文言のままにする。
-const updateDmListPreview = async (dmId, message, currentUserId) => {
-    if (!message?.id || dmId == null) return;
-    const preview = document.querySelector(
-        `.dm-list-item[data-dm-id="${CSS.escape(String(dmId))}"] .dm-list-item-preview`,
-    );
-    if (!preview) return;
-    let text = typeof message.content === 'string' ? message.content : '';
-    if (message.e2e && typeof message.e2e === 'object') {
-        const { dmE2EDecryptMessage } = await import('./dmCrypto.js');
-        text = await dmE2EDecryptMessage(dmId, message, currentUserId).catch(() => null) || '';
-    }
-    const normalized = String(text).replace(/\s+/g, ' ').trim();
-    preview.textContent = normalized || t('dm.new_message_received');
-};
 import { updateNavAndSidebars } from './sidebar.js';
 import { createVisiblePostSubscriptions } from './visiblePostSubscriptions.js';
 import {
@@ -304,11 +272,19 @@ export function stopRealtimeConnection() {
     guestRealtime = false;
     realtimeInterrupted = false;
     notifyCallConnectionClosed();
+    void import('./mcs/call/incomingCall.js').then(module => module.dismissIncomingCall());
     setRealtimeShouldReconnect(false);
     clearRealtimeTimers();
     const socket = getRealtimeChannel();
     setRealtimeChannel(null);
     setRealtimeAuthKey(null);
+    if (socket) {
+        // 閉じる途中に届いた分を適用しないよう、受け口を先に外す。
+        socket.onmessage = null;
+        socket.onopen = null;
+        socket.onerror = null;
+        socket.onclose = null;
+    }
     if (
         socket &&
         (socket.readyState === WebSocket.OPEN ||
@@ -374,23 +350,25 @@ function enqueueNotificationEvent(run, runOnLoadFailure = false) {
 }
 
 function handleNotificationNewEvent(event, user, notifications) {
+    // 切替前に積まれた通知は、切替先の利用者には出さない。
+    if (Number(user?.id) !== Number(getCurrentUser()?.id)) return;
     const normalized = notifications.normalizeStructuredNotification(event.notification);
     let changed = false;
     let wasKnown = false;
     if (normalized) {
         const notificationId = Number(normalized.id);
-        wasKnown = Array.isArray(user.notice)
-            ? user.notice.some((entry) => Number(entry.id) === notificationId)
-            : toastedNotificationIds.has(notificationId);
-        if (Array.isArray(user.notice) && !wasKnown) {
+        const inList = Array.isArray(user.notice) && user.notice.some(entry => Number(entry.id) === notificationId);
+        wasKnown = inList || toastedNotificationIds.has(`${user.id}:${notificationId}`);
+        if (Array.isArray(user.notice) && !inList) {
             user.notice.unshift(normalized);
             changed = true;
         }
     }
-    if (normalized && !wasKnown && !window.location.hash.startsWith('#notifications')) {
+    const isCall = normalized?.type === 'dm_call' || normalized?.type === 'group_call';
+    if (normalized && !normalized.read && !wasKnown && (isCall || !window.location.hash.startsWith('#notifications'))) {
         const notificationId = Number(normalized.id);
         if (Number.isInteger(notificationId)) {
-            toastedNotificationIds.add(notificationId);
+            toastedNotificationIds.add(`${user.id}:${notificationId}`);
             if (toastedNotificationIds.size > 200) {
                 toastedNotificationIds.delete(toastedNotificationIds.values().next().value);
             }
@@ -398,30 +376,41 @@ function handleNotificationNewEvent(event, user, notifications) {
         const preview = typeof normalized.targetPost?.content === 'string'
             ? normalized.targetPost.content.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()
             : '';
-        if (normalized.type === 'dm_call' || normalized.type === 'group_call') {
+        if (isCall) {
             const targetId = normalized.target?.kind === 'dm' || normalized.target?.kind === 'stage' ? normalized.target.id : null;
             const callKind = normalized.target?.kind === 'stage' ? 'stage' : 'dm';
             const callHash = targetId != null ? `#call/${callKind}/${encodeURIComponent(String(targetId))}` : null;
-            if (callHash && window.location.hash !== callHash) {
-                showToast(null, {
-                    title: notifications.getNotificationDisplayText(normalized),
-                    duration: 45000,
-                    onInteract: () => { void notifications.markNotificationItemAsReadSilently(notificationId); },
-                    onClick: () => {
-                        void loadCallsModule()
-                            .then((module) => module.openCall(callKind, targetId, { requireActive: true, autoJoin: true }))
-                            .catch((error) => showAppAlert(error.message));
-                    },
-                });
-            } else if (!callHash) {
-                showToast(null, {
-                    title: notifications.getNotificationDisplayText(normalized),
-                    body: preview || undefined,
-                    onInteract: () => { void notifications.markNotificationItemAsReadSilently(notificationId); },
-                    onClick: () => {
-                        window.location.hash = notifications.getNotificationTargetHash(normalized);
-                    },
-                });
+            const displayText = notifications.getNotificationDisplayText(normalized);
+            const from = normalized.from && typeof normalized.from === 'object' ? normalized.from : {};
+            if (callHash && callKind === 'dm') {
+                // DM 通話の着信は専用のトースト／スレッド内バナーで応答・拒否できる。
+                void import('./mcs/call/incomingCall.js')
+                    .then((module) => getCurrentUser()?.id === user.id && module.receiveIncomingCall({
+                        kind: 'dm',
+                        id: targetId,
+                        fromId: from.id ?? null,
+                        fromName: from.name || '',
+                        title: displayText,
+                        notificationId,
+                    }))
+                    .catch(() => {});
+            } else if (callHash) {
+                void import('./mcs/sound/ringtones.js')
+                    .then((module) => module.startIncomingRingtone())
+                    .catch(() => {});
+                if (window.location.hash !== callHash) {
+                    showToast(null, {
+                        title: displayText,
+                        duration: 45000,
+                        onInteract: () => { void notifications.markNotificationItemAsReadSilently(notificationId); },
+                        onClick: () => {
+                            void loadCallsModule()
+                                .then((module) => module.openCall(callKind, targetId, { requireActive: true, autoJoin: true }))
+                                .catch((error) => showAppAlert(error.message));
+                        },
+                    });
+                }
+
             }
         } else {
             showToast(null, {
@@ -446,6 +435,8 @@ function handleNotificationNewEvent(event, user, notifications) {
 }
 
 function handleNotificationUnreadCountEvent(event, user) {
+    // 切替前に積まれた未読数は、切替先の利用者には入れない。
+    if (Number(user?.id) !== Number(getCurrentUser()?.id)) return;
     const nextUnreadCount = Number(event.unread_count || 0);
     const changed = Number(user.notification_unread_count || 0) !== nextUnreadCount;
     user.notification_unread_count = nextUnreadCount;
@@ -456,6 +447,13 @@ function handleNotificationUnreadCountEvent(event, user) {
 export function handleRealtimeEvent(event) {
     const user = getCurrentUser();
     if (!event || typeof event.type !== 'string') return;
+    if (event.type === 'call:invite-closed') {
+        if (!user) return;
+        void import('./mcs/call/incomingCall.js').then(module => {
+            if (getCurrentUser()?.id === user.id) module.closeIncomingInvite(event.id, event.notification_id);
+        });
+        return;
+    }
     if (event.type.startsWith('call:')) {
         dispatchCallEvent(event);
         return;
@@ -535,65 +533,19 @@ export function handleRealtimeEvent(event) {
         return;
     }
 
-    if (event.type === 'dm_typing') {
-        if (Number(event.user_id) !== Number(user.id)) dispatchDmTyping(event);
-        return;
-    }
-
-    if (event.type === 'dm_message') {
-        clearDmTypingSender(event.dm_id, event.message?.userid);
-        if (Number(event.message?.userid) === Number(user.id)) return;
-        invalidateDmCaches(event.dm_id);
-        void updateDmListPreview(event.dm_id, event.message, user.id);
-        void appendRealtimeDmMessage(
-            event.dm_id,
-            event.message,
-            event.sender || null,
-        );
-        return;
-    }
-
-    if (event.type === 'dm_message_edited') {
-        invalidateDmCaches(event.dm_id);
-        void updateRealtimeDmMessage(event.dm_id, event.message);
-        return;
-    }
-
     if (event.type === 'dm_unread_count') {
-        invalidateDmCaches(
-            event.dm_id !== undefined && event.dm_id !== null ? event.dm_id : null,
-        );
         const changed = applyDmUnreadEvent(event);
+        invalidateDmCaches(event.dm_id ?? null);
+        emitDmEvent(event);
         markRealtimeSummaryFresh();
         if (changed) void updateNavAndSidebars();
-        return;
+    } else if (['dm_message', 'dm_message_edited', 'dm_message_deleted'].includes(event.type)) {
+        invalidateDmCaches(event.dm_id);
+        emitDmEvent(event);
+    } else if (['dm_typing', 'dm_message_reaction', 'dm_read'].includes(event.type)) {
+        emitDmEvent(event);
     }
 
-    if (event.type === 'dm_read') {
-        const eventDmId = String(event.dm_id);
-        const activeDmId = getActiveDmId();
-        if (activeDmId && String(activeDmId) === eventDmId) {
-            const sentContainers = document.querySelectorAll('.dm-message-container.sent');
-            sentContainers.forEach((container) => {
-                const meta = container.querySelector('.dm-message-meta');
-                if (meta) {
-                    let readStatus = meta.querySelector('.dm-message-read-status');
-                    if (!readStatus) {
-                        readStatus = document.createElement('span');
-                        readStatus.className = 'dm-message-read-status';
-                        const timeEl = meta.querySelector('.dm-message-time');
-                        if (timeEl) {
-                            meta.insertBefore(readStatus, timeEl);
-                        } else {
-                            meta.appendChild(readStatus);
-                        }
-                    }
-                    readStatus.textContent = t('dm.read_status');
-                }
-            });
-        }
-        return;
-    }
 }
 
 export function connectRealtimeSocket(guestMode = guestRealtime) {
@@ -626,6 +578,7 @@ export function connectRealtimeSocket(guestMode = guestRealtime) {
         if (realtimeInterrupted) {
             realtimeInterrupted = false;
             notifyCallConnectionRestored();
+            if (!guestMode) emitDmEvent({ type: 'dm_reconnected' });
         }
         if (!guestMode) {
             void refreshNavSummaryFallback();

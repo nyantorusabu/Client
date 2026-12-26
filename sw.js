@@ -271,10 +271,13 @@ async function cacheAppShell() {
 self.addEventListener('message', (event) => {
   const data = event.data || {};
   const port = event.ports && event.ports[0];
-  if (data.type === 'nyaitter:pin-version' && event.source?.id && data.versionId) {
-    event.waitUntil(pinClientVersion(event.source.id, String(data.versionId))
-      .then(() => port?.postMessage({ ok: true })));
-    return;
+  if (data.type === 'nyaitter:dm-derived-key' && data.key
+    && Number.isInteger(Number(data.userId)) && Number.isInteger(Number(data.version))) {
+    event.waitUntil((async () => {
+      try {
+        await self.NyaitterDmKeyCodeStore?.saveDerivedKey(data.userId, data.version, data.key);
+      } catch (_) {}
+    })());
   }
   if (data.type === 'nyaitter:client-update') {
     event.waitUntil((async () => {
@@ -486,13 +489,13 @@ async function fetchVersionFile(source, versionId, cacheName, relative) {
 
 const verifiedVersionFiles = new Set();
 
-// 格納済みの JS ファイルは、配信前にマニフェストのハッシュと照合する。
+// 格納済みのコードと翻訳データは、配信前にマニフェストのハッシュと照合する。
 // 合わないものは配信せず、呼び出し側の取り直しに委ねる。
 // 照合済みのファイルは、この SW の間は再照合しない。
 async function matchStoredVersionFile(cache, cacheName, source, versionId, relative) {
   const response = (await cache.match(relative)) || null;
   if (!response) return null;
-  if (!relative.endsWith('.js')) return response;
+  if (!/\.(?:js|json)$/i.test(relative) || relative === 'version-manifest.json') return response;
   const memoKey = `${cacheName}/${relative}`;
   if (verifiedVersionFiles.has(memoKey)) return response;
   let expected = null;
@@ -726,37 +729,8 @@ async function dmPushOpen(key, bytes) {
   );
 }
 
-async function dmPushDeriveWrapKey(code, material) {
-  const baseKey = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(code),
-    'PBKDF2',
-    false,
-    ['deriveBits'],
-  );
-  if (material.kdf_params?.algorithm !== 'PBKDF2-HMAC-SHA256'
-    || !Number.isInteger(material.kdf_params.iterations)) {
-    throw new Error('unsupported key derivation');
-  }
-  const bits = new Uint8Array(await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      hash: 'SHA-256',
-      salt: dmPushBytes(material.salt),
-      iterations: material.kdf_params.iterations,
-    },
-    baseKey,
-    512,
-  ));
-  return crypto.subtle.importKey(
-    'raw',
-    bits.slice(0, 32),
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  );
-}
-
+// 通知の DM 本文は、版の合う導出鍵が残っているときだけ復号する。
+// 6桁のコード自体は Service Worker には置かない。
 async function decryptDmPushBody(payload) {
   const envelope = payload?.dm_e2e;
   const userId = Number(payload?.user_id);
@@ -766,8 +740,6 @@ async function decryptDmPushBody(payload) {
   }
   const store = self.NyaitterDmKeyCodeStore;
   if (!store || !crypto?.subtle) return null;
-  const saved = await store.readCode(userId);
-  if (!saved) return null;
 
   const material = await dmPushApi('/dm/keys/material');
   if (!material?.configured || !material.proved || material.locked
@@ -776,21 +748,13 @@ async function decryptDmPushBody(payload) {
     return null;
   }
   const version = Number(material.version || 0);
-  if (saved.version && saved.version !== version) {
-    // 別の端末で変更された古いコードでは試み続けない。
-    await store.removeCode(userId).catch(() => {});
-    return null;
-  }
+  const wrapKey = await store.readDerivedKey(userId, version).catch(() => null);
+  if (!wrapKey) return null;
 
   let conversationKey = await store.readConversationKey(
     userId, version, envelope.dm_id, envelope.kv,
   ).catch(() => null);
   if (!conversationKey) {
-    let wrapKey = await store.readDerivedKey(userId, version).catch(() => null);
-    if (!wrapKey) {
-      wrapKey = await dmPushDeriveWrapKey(saved.code, material);
-      await store.saveDerivedKey(userId, version, wrapKey).catch(() => {});
-    }
     const pkcs8 = await dmPushOpen(wrapKey, dmPushBytes(material.wrapped_private_key));
     const privateKey = await crypto.subtle.importKey(
       'pkcs8',
@@ -838,6 +802,33 @@ async function decryptDmPushBody(payload) {
   return text || null;
 }
 
+// 通知の宛先と現アカウントが違うものは表示しない。宛先が無ければ落とす。
+async function pushRecipientMatches(payload) {
+  const userId = Number(payload?.user_id);
+  if (!Number.isInteger(userId) || userId <= 0) {
+    await self.NyaitterDmKeyCodeStore?.recordDroppedPush({ reason: 'missing-user-id', userId: null }).catch(() => {});
+    console.warn('push dropped: no recipient');
+    return false;
+  }
+  let current;
+  try {
+    current = await self.NyaitterDmKeyCodeStore?.getCurrentUserId();
+  } catch (_) {
+    current = undefined;
+  }
+  if (current === null) {
+    await self.NyaitterDmKeyCodeStore?.recordDroppedPush({ reason: 'signed-out', userId }).catch(() => {});
+    console.warn('push dropped: signed out');
+    return false;
+  }
+  if (current !== undefined && Number(current) !== userId) {
+    await self.NyaitterDmKeyCodeStore?.recordDroppedPush({ reason: 'other-account', userId }).catch(() => {});
+    console.warn('push dropped: other account');
+    return false;
+  }
+  return true;
+}
+
 self.addEventListener('push', (event) => {
   let payload = {};
   try {
@@ -847,6 +838,7 @@ self.addEventListener('push', (event) => {
   }
 
   event.waitUntil((async () => {
+    if (!(await pushRecipientMatches(payload))) return;
     const title = String(payload.title || 'Nyaitter').slice(0, 80);
     const iconUrl = await resolvePushIconUrl(payload.icon);
     let body = String(payload.body || '');
