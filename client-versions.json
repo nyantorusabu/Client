@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "c0c884312cb15c6c28ed08ef31322b8cca380c6b",
+      "short": "c0c8843",
+      "date": "2026-12-30T08:11:24+09:00",
+      "branch": "main",
+      "message": "翻訳不要の通信を省き、画面外のURLカード取得を遅延",
+      "dist": "dist/b926d5f69bead55e"
+    },
+    {
       "commit": "f61fd3fbc5e6e8ab77fd170448593074e555a627",
       "short": "f61fd3f",
       "date": "2026-12-30T06:02:57+09:00",
