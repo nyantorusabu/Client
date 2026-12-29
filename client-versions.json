@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "f61fd3fbc5e6e8ab77fd170448593074e555a627",
+      "short": "f61fd3f",
+      "date": "2026-12-30T06:02:57+09:00",
+      "branch": "main",
+      "message": "予約システムユーザーIDのプロフィールと履歴投稿参照に対応",
+      "dist": "dist/12591028e149705c"
+    },
+    {
       "commit": "59b095ec0360cd0433da3e16acf59c2bc0ba5ed4",
       "short": "59b095e",
       "date": "2026-12-30T01:12:03+09:00",
@@ -239,22 +247,6 @@
       "branch": "main",
       "message": "Play the outgoing calling tone when starting a group call alone",
       "dist": "dist/fc3611f9ad27d083"
-    },
-    {
-      "commit": "58e168951613cd930e36f5ab03c2e35995c2fcf5",
-      "short": "58e1689",
-      "date": "2026-12-28T19:34:01+09:00",
-      "branch": "main",
-      "message": "Keep the own-message menu button centered while it is pressed",
-      "dist": "dist/22059e8aed1fcc33"
-    },
-    {
-      "commit": "2df31124d983f43cf91f910454214c7f691df0b1",
-      "short": "2df3112",
-      "date": "2026-12-28T19:33:01+09:00",
-      "branch": "main",
-      "message": "Sync modal backdrop blur release with close animation and drop hit-testing when closing starts",
-      "dist": "dist/6ea1aed13c9dc566"
     }
   ]
 }
