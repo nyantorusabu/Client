@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "848572a01698a2e13c97f7c9cec21fda014f98c0",
+      "short": "848572a",
+      "date": "2026-12-29T22:55:32+09:00",
+      "branch": "main",
+      "message": "NyaX Styleを廃止し、DMの画像拡大をメインUIへ統合、JSアニメをCSSへ移行し、モーダルの拡大と角丸を同時に動かす",
+      "dist": "dist/0451bd760408b22a"
+    },
+    {
       "commit": "cd6e050c651003625d8a7225329f3d4f862e445b",
       "short": "cd6e050",
       "date": "2026-12-29T22:13:24+09:00",
