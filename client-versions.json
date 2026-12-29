@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "d00f93ffe35db4cb909920e24e1571110b76c1e3",
+      "short": "d00f93f",
+      "date": "2026-12-29T22:08:10+09:00",
+      "branch": "main",
+      "message": "設定のクライアント画面をGitの版管理に刷新し、クライアントの版を追跡できるようにする",
+      "dist": "dist/2d00c07affcaf21b"
+    },
+    {
       "commit": "a5954baf7759c4e288549a2e9401ba9c19cb6ec5",
       "short": "a5954ba",
       "date": "2026-12-29T21:45:47+09:00",
