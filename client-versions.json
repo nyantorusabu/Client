@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "3b83951d2d9baf37f48d6f352bbc1a9fa30bb575",
+      "short": "3b83951",
+      "date": "2026-12-30T08:35:28+09:00",
+      "branch": "main",
+      "message": "アクセント塗りの文字とアイコンを明色に統一",
+      "dist": "dist/8c9f7e75bd969be8"
+    },
+    {
       "commit": "c0c884312cb15c6c28ed08ef31322b8cca380c6b",
       "short": "c0c8843",
       "date": "2026-12-30T08:11:24+09:00",
