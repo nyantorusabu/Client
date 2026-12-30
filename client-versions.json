@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "378dc03fee64aee3bb61e6bba94e4c33e6ae246e",
+      "short": "378dc03",
+      "date": "2026-12-30T16:07:17Z",
+      "branch": "main",
+      "message": "ランキング・DM・履歴補完の読み込み表示を共通化",
+      "dist": "dist/97fcee8f5664547f"
+    },
+    {
       "commit": "1173da99464f99f856bbfbf17b38d31f8c5b96d1",
       "short": "1173da9",
       "date": "2026-12-30T15:54:21Z",
