@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "1173da99464f99f856bbfbf17b38d31f8c5b96d1",
+      "short": "1173da9",
+      "date": "2026-12-30T15:54:21Z",
+      "branch": "main",
+      "message": "予約投稿と着信ボタンのhoverで文字色を保持",
+      "dist": "dist/3da3274a46cb1c4a"
+    },
+    {
       "commit": "8082b8fd3187f4ca7c86abf0644003fa2203054a",
       "short": "8082b8f",
       "date": "2026-12-30T23:25:57+09:00",
