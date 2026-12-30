@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "8c4688ffb7c01ee1c27ef2a32cef2cb5ff237e78",
+      "short": "8c4688f",
+      "date": "2026-12-30T11:05:50+09:00",
+      "branch": "main",
+      "message": "全体タイムラインを廃止しデザインと埋め込みを改善",
+      "dist": "dist/6bd4980a032b0bcc"
+    },
+    {
       "commit": "2d3b8d3d8b8fe052a923b3cdf6cf726aaacdbfb0",
       "short": "2d3b8d3",
       "date": "2026-12-30T10:03:47+09:00",
