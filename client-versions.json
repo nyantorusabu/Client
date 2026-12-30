@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "bda308c059510425df956064c283272f84371c8d",
+      "short": "bda308c",
+      "date": "2026-12-30T09:02:50+09:00",
+      "branch": "main",
+      "message": "DMルームのアイコン表示を一覧、会話、管理で統一",
+      "dist": "dist/84d5ee54439550f1"
+    },
+    {
       "commit": "cb9f8df3be43626d00cd44fe0a222432e48edf2f",
       "short": "cb9f8df",
       "date": "2026-12-30T08:45:10+09:00",
