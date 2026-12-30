@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "88838a424e12aec69d88ade4306d6e3aa02a2a18",
+      "short": "88838a4",
+      "date": "2026-12-31T03:28:50+09:00",
+      "branch": "main",
+      "message": "設定・コミュニティノートの読み込み表示を統一",
+      "dist": "dist/79158d651f92869e"
+    },
+    {
       "commit": "cbbf5d14003b735fb57ed0bcf7539c32639eb20c",
       "short": "cbbf5d1",
       "date": "2026-12-31T02:25:12+09:00",
