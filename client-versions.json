@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "18496618e0df77de369102406c301ec3d165d27f",
+      "short": "1849661",
+      "date": "2026-12-30T09:34:33+09:00",
+      "branch": "main",
+      "message": "リスト画面をNyaitterUIに統一しHub正規アイコンを復元",
+      "dist": "dist/906ccc637bcad288"
+    },
+    {
       "commit": "aff7d40d61b1315f8ff19041d3fadbada7adb4fa",
       "short": "aff7d40",
       "date": "2026-12-30T09:16:36+09:00",
