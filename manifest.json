@@ -29,5 +29,6 @@
     "provider": "adsense",
     "client": "",
     "slot": ""
-  }
+  },
+  "x_embed_bridge_url": "https://cdn.nyaitter.jp/nyantorusabu/Client/latest/x-embed/"
 }
