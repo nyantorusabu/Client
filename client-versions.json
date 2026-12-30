@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "8520737e627e4eb3aedcd11bc1b5cee60f440963",
+      "short": "8520737",
+      "date": "2026-12-30T11:38:55+09:00",
+      "branch": "main",
+      "message": "省略されたポストのキーボードフォーカスを可視化",
+      "dist": "dist/9e23a9f348594e43"
+    },
+    {
       "commit": "c313bc12c4ed0886f894e39bbb4bb4fbf2a86a13",
       "short": "c313bc1",
       "date": "2026-12-30T11:33:16+09:00",
