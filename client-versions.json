@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "a8260f61324ea44f4ce65d2cc5e5ffbdc4129930",
+      "short": "a8260f6",
+      "date": "2026-12-30T20:48:16+09:00",
+      "branch": "main",
+      "message": "本人リポスト状態と推薦の原典単位重複排除を統一",
+      "dist": "dist/e1c96fb24b3eea13"
+    },
+    {
       "commit": "b70f059b55254a1cafc99e137002c5a6b33087e6",
       "short": "b70f059",
       "date": "2026-12-30T20:39:23+09:00",
