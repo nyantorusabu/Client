@@ -1,9 +1,17 @@
 {
   "versions": [
     {
+      "commit": "3fd72a2853e8b794e1f79688763ee48f14efea39",
+      "short": "3fd72a2",
+      "date": "2026-12-31T01:24:56+09:00",
+      "branch": "main",
+      "message": "Twemoji設定時にポスト本文の絵文字が変換されない不具合を修正",
+      "dist": "dist/1aa3514b72e24705"
+    },
+    {
       "commit": "378dc03fee64aee3bb61e6bba94e4c33e6ae246e",
       "short": "378dc03",
-      "date": "2026-12-30T16:07:17Z",
+      "date": "2026-12-31T01:07:17+09:00",
       "branch": "main",
       "message": "ランキング・DM・履歴補完の読み込み表示を共通化",
       "dist": "dist/97fcee8f5664547f"
@@ -11,7 +19,7 @@
     {
       "commit": "1173da99464f99f856bbfbf17b38d31f8c5b96d1",
       "short": "1173da9",
-      "date": "2026-12-30T15:54:21Z",
+      "date": "2026-12-31T00:54:21+09:00",
       "branch": "main",
       "message": "予約投稿と着信ボタンのhoverで文字色を保持",
       "dist": "dist/3da3274a46cb1c4a"
@@ -193,44 +201,12 @@
       "dist": "dist/6c7ad933781d6171"
     },
     {
-      "commit": "07789779c28474cd0c0c0590aac477b9facc8441",
-      "short": "0778977",
-      "date": "2026-12-30T00:28:48+09:00",
-      "branch": "main",
-      "message": "DMのメッセージメニューが開いた直後に消える不具合を修正",
-      "dist": "dist/c0771de224679ac4"
-    },
-    {
-      "commit": "3d10243dc6ad13e0841bac38cf3e1b24d071aea3",
-      "short": "3d10243",
-      "date": "2026-12-29T23:49:37+09:00",
-      "branch": "main",
-      "message": "リクエスト画面のタブ・フィルター切替で画面全体を消さず一覧だけ差し替え、チップの折り返しと一覧の戻るボタンを解消する",
-      "dist": "dist/2c5b64c7d8a13c05"
-    },
-    {
-      "commit": "e88a077f960fffaaff1e0c715171568e6327f583",
-      "short": "e88a077",
-      "date": "2026-12-29T23:25:15+09:00",
-      "branch": "main",
-      "message": "ロゴを調整版v2に更新し、表示箇所ごとにclipPath IDを分離する",
-      "dist": "dist/68a0d380cc1cb3d5"
-    },
-    {
-      "commit": "848572a01698a2e13c97f7c9cec21fda014f98c0",
-      "short": "848572a",
-      "date": "2026-12-29T22:55:32+09:00",
-      "branch": "main",
-      "message": "NyaX Styleを廃止し、DMの画像拡大をメインUIへ統合、JSアニメをCSSへ移行し、モーダルの拡大と角丸を同時に動かす",
-      "dist": "dist/0451bd760408b22a"
-    },
-    {
-      "commit": "3bc399286ed38f3d021a1d881248aee7926ce897",
-      "short": "3bc3992",
-      "date": "2026-12-29T22:13:25+09:00",
+      "commit": "50074265ed3c4c6434386a663f3b20978f4ac8a2",
+      "short": "5007426",
+      "date": "2026-12-30T00:28:49+09:00",
       "branch": "main",
       "message": "バージョン追跡を更新",
-      "dist": "dist/7efd562a5e6c65a4"
+      "dist": "dist/c0771de224679ac4"
     }
   ]
 }
