@@ -1,3 +1,4 @@
+import { insertNotification } from '../utils/notificationList.js';
 import { lazyModule } from '../utils/lazyModule.js';
 import { postTextWithoutUrlAttachments } from '../utils/urlAttachment.js';
 import { postEditEchoes } from './postEditEcho.js';
@@ -298,12 +299,9 @@ function handleNotificationNewEvent(event, user, notifications) {
     let wasKnown = false;
     if (normalized) {
         const notificationId = Number(normalized.id);
-        const inList = Array.isArray(user.notice) && user.notice.some(entry => Number(entry.id) === notificationId);
-        wasKnown = inList || toastedNotificationIds.has(`${user.id}:${notificationId}`);
-        if (Array.isArray(user.notice) && !inList) {
-            user.notice.unshift(normalized);
-            changed = true;
-        }
+        const hasList = Array.isArray(user.notice);
+        changed = hasList && insertNotification(user.notice, normalized, { prepend: true });
+        wasKnown = (hasList && !changed) || toastedNotificationIds.has(`${user.id}:${notificationId}`);
     }
     const isCall = normalized?.type === 'dm_call' || normalized?.type === 'group_call';
     if (normalized && !normalized.read && !wasKnown && (isCall || !window.location.hash.startsWith('#notifications'))) {
@@ -375,7 +373,7 @@ function handleNotificationNewEvent(event, user, notifications) {
         changed = true;
     }
     markRealtimeSummaryFresh();
-    if (changed) void updateNavAndSidebars();
+    if (changed) void updateNavAndSidebars({ badgesOnly: true });
 }
 
 function handleNotificationUnreadCountEvent(event, user) {
@@ -385,7 +383,7 @@ function handleNotificationUnreadCountEvent(event, user) {
     const changed = Number(user.notification_unread_count || 0) !== nextUnreadCount;
     user.notification_unread_count = nextUnreadCount;
     markRealtimeSummaryFresh();
-    if (changed) void updateNavAndSidebars();
+    if (changed) void updateNavAndSidebars({ badgesOnly: true });
 }
 
 export function handleRealtimeEvent(event) {
@@ -494,7 +492,7 @@ export function handleRealtimeEvent(event) {
         const changed = applyDmUnreadEvent(event);
         emitDmEvent(event);
         markRealtimeSummaryFresh();
-        if (changed) void updateNavAndSidebars();
+        if (changed) void updateNavAndSidebars({ badgesOnly: true });
     } else if ([
         'dm_message', 'dm_message_edited', 'dm_message_deleted', 'dm_typing', 'dm_message_reaction', 'dm_read',
     ].includes(event.type)) {

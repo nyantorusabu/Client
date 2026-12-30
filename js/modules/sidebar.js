@@ -808,13 +808,14 @@ function updateNavItemBadge(itemEl, badge) {
             badgeEl.className = 'notification-badge';
             container.appendChild(badgeEl);
         }
-        badgeEl.textContent = badge > 99 ? '99+' : `${badge}`;
+        const text = badge > 99 ? '99+' : String(badge);
+        if (badgeEl.textContent !== text) badgeEl.textContent = text;
     } else {
         badgeEl?.remove();
     }
 }
 
-export async function updateNavAndSidebars() {
+export async function updateNavAndSidebars({ badgesOnly = false } = {}) {
     const hash = window.location.hash || '#';
     const currentUser = getCurrentUser();
     const totalUnreadDmCount = currentUser
@@ -943,32 +944,45 @@ export async function updateNavAndSidebars() {
         dmConversationBackButtonMarkup,
         accountButtonMarkup,
     ]);
-    const prevNavIndicator = captureNavIndicatorState(DOM.navMenuTop);
     let inPlaceItems = null;
     if (navStructureKey === lastNavStructureKey) {
         const itemsByHref = new Map();
-        DOM.navMenuTop
-            .querySelectorAll('a.nav-item')
-            .forEach((el) => itemsByHref.set(el.getAttribute('href'), el));
+        const collect = root => root.querySelectorAll('a.nav-item')
+            .forEach(el => itemsByHref.set(el.getAttribute('href'), el));
+        collect(DOM.navMenuTop);
+        for (const [panel, home] of detachedPanelHomes) {
+            if (DOM.navMenuTop.contains(home.parent)) collect(panel);
+        }
         if (
             pcEntries.every((entry) => itemsByHref.has(navItemHref(entry.item)))
         ) {
             inPlaceItems = itemsByHref;
         }
     }
+    const prevNavIndicator = badgesOnly && inPlaceItems ? null : captureNavIndicatorState(DOM.navMenuTop);
     if (inPlaceItems) {
+        let activeChanged = false;
         for (const entry of pcEntries) {
             const href = navItemHref(entry.item);
             const itemEl = inPlaceItems.get(href);
             const isActive = isEntryActive(href);
-            itemEl.classList.toggle('active', isActive);
-            if (isActive) itemEl.setAttribute('aria-current', 'page');
-            else itemEl.removeAttribute('aria-current');
-            replaceNavItemIcon(itemEl, entry.item, isActive);
-            updateNavItemBadge(itemEl, entry.item.badge);
+            if (itemEl.classList.contains('active') !== isActive) {
+                activeChanged = true;
+                itemEl.classList.toggle('active', isActive);
+                if (isActive) itemEl.setAttribute('aria-current', 'page');
+                else itemEl.removeAttribute('aria-current');
+                if (entry.item.iconFill) replaceNavItemIcon(itemEl, entry.item, isActive);
+            }
+            if (entry.item.key === 'notifications' || entry.item.key === 'dm') {
+                updateNavItemBadge(itemEl, entry.item.badge);
+            }
         }
-        DOM.navMenuTop.dataset.mobileMenuMarkup = mobileMenuMarkup;
+        if (DOM.navMenuTop.dataset.mobileMenuMarkup !== mobileMenuMarkup) {
+            DOM.navMenuTop.dataset.mobileMenuMarkup = mobileMenuMarkup;
+        }
+        if (badgesOnly && !activeChanged) return;
     } else {
+        restoreDetachedPanelsIn(DOM.navMenuTop);
         DOM.navLogo.innerHTML = `<a href="#" class="nav-logo-img">${renderNyaitterLogo('sidebar')}</a>`;
         DOM.navMenuTop.innerHTML = renderMenuMarkup(pcEntries);
         DOM.navMenuTop.dataset.mobileMenuMarkup = mobileMenuMarkup;
@@ -1018,7 +1032,9 @@ export async function updateNavAndSidebars() {
     );
     bindHoldableNav(DOM.navMenuTop);
 
-    scheduleNextFrame(setupSidebarOverflowMenu);
+    if (!DOM.navMenuTop.querySelector('.nav-overflow-menu.is-open')) {
+        scheduleNextFrame(setupSidebarOverflowMenu);
+    }
     // おすすめユーザーの取得は画面遷移を止めない。届いた時点で右側へ出す。
     void loadRightSidebar();
 }
