@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "2d3b8d3d8b8fe052a923b3cdf6cf726aaacdbfb0",
+      "short": "2d3b8d3",
+      "date": "2026-12-30T10:03:47+09:00",
+      "branch": "main",
+      "message": "クライアントの自動更新と固定バージョン選択を修正",
+      "dist": "dist/64db50860b5d4bc9"
+    },
+    {
       "commit": "903e88786813ec3a738914ccac616142ab7abb8b",
       "short": "903e887",
       "date": "2026-12-30T09:50:20+09:00",
