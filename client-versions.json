@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "ac8c1d08d39d6b62905abd24c9a6db6bac86a4bf",
+      "short": "ac8c1d0",
+      "date": "2027-01-01T04:31:04+09:00",
+      "branch": "main",
+      "message": "クライアント設定にbeta/devタブを追加し、サイドメニューの一覧が空になる不具合を修正",
+      "dist": "dist/0e18721c70647de0"
+    },
+    {
       "commit": "9585ce9649029f4bfb689ce999bebe4a3c975491",
       "short": "9585ce9",
       "date": "2027-01-01T04:06:56+09:00",
@@ -391,14 +399,6 @@
       "branch": "main",
       "message": "アクセント塗りの文字とアイコンを明色に統一",
       "dist": "dist/8c9f7e75bd969be8"
-    },
-    {
-      "commit": "7f33b594f0c4c4444e297406147438f87a152e08",
-      "short": "7f33b59",
-      "date": "2026-12-30T08:11:23+09:00",
-      "branch": "main",
-      "message": "翻訳不要の通信を省き、画面外のURLカード取得を遅延",
-      "dist": "dist/b926d5f69bead55e"
     }
   ]
 }
