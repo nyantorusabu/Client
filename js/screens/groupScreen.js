@@ -358,7 +358,7 @@ const JOIN_REQUESTS_PAGE_SIZE = 50;
 
 // All group lists use the same request, retry and next-page lifecycle.
 function createGroupList(view, key, {
-    fetchPage, renderItem, pageSize = Infinity, emptyText, onPage, onState,
+    fetchPage, renderItem, renderItems = items => items.map(renderItem).join(''), pageSize = Infinity, emptyText, onPage, onState,
     initialQuery = '', persistent = false, autoPage = key === 'public', manualMore = true,
 }) {
     const list = view.content.querySelector(`#group-${key}-list`);
@@ -377,7 +377,7 @@ function createGroupList(view, key, {
         },
         onPage: items => {
             const previous = feedback.previousElementSibling;
-            feedback.insertAdjacentHTML('beforebegin', items.map(renderItem).join(''));
+            feedback.insertAdjacentHTML('beforebegin', renderItems(items));
             onPage?.(items, list);
             if (document.activeElement === button && items.length) {
                 const first = previous ? previous.nextElementSibling : list.firstElementChild;
@@ -451,23 +451,21 @@ function renderGroupInviteItem(invite) {
     return `<article class="nui-list-item nui-row" data-nui="list-item"><div class="nui-list-copy"><span class="nui-list-title"><span class="nui-list-title-text">${escapeHTML(invite.group?.name || t('nav.groups'))}</span></span><p class="nui-list-meta">${t('group.invite_received_text')}</p></div><div class="nui-actions"><button type="button" class="nui-button settings-primary-button" data-nui="button" data-group-invite="${escapeHTML(String(invite.id))}" data-decision="accept">${t('group.join_short')}</button><button type="button" class="nui-button-secondary group-ui-secondary-button" data-nui="button-secondary" data-group-invite="${escapeHTML(String(invite.id))}" data-decision="decline">${t('group.decline')}</button></div></article>`;
 }
 
-function bindGroupInviteButtons(scope = document) {
-    scope.querySelectorAll('[data-group-invite]').forEach((button) => {
-        if (button.dataset.inviteBound === '1') return;
-        button.dataset.inviteBound = '1';
-        button.addEventListener('click', async () => {
-            try {
-                showLoading(true);
-                await globalThis.NyaitterClientInstance.groups.respondInvite(button.dataset.groupInvite, button.dataset.decision);
-                if (button.dataset.decision === 'accept') invalidateJoinedGroups();
-                await showGroupsScreen();
-            } catch (error) {
-                showAppAlert(error.message || t('group.invite_process_failed'));
-            } finally {
-                showLoading(false);
-            }
-        });
-    });
+function bindGroupInviteButtons(list, signal) {
+    list.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-group-invite]');
+        if (!button || !list.contains(button)) return;
+        try {
+            showLoading(true);
+            await globalThis.NyaitterClientInstance.groups.respondInvite(button.dataset.groupInvite, button.dataset.decision);
+            if (button.dataset.decision === 'accept') invalidateJoinedGroups();
+            await showGroupsScreen();
+        } catch (error) {
+            showAppAlert(error.message || t('group.invite_process_failed'));
+        } finally {
+            showLoading(false);
+        }
+    }, { signal });
 }
 
 export async function showGroupsScreen(showScreenFn = null) {
@@ -485,6 +483,7 @@ export async function showGroupsScreen(showScreenFn = null) {
         ${renderGroupSection('public', t('group.public_section'), 'groupDiscovery')}
     </main>`;
     content.querySelector('#open-create-group').addEventListener('click', () => openGroupModal());
+    bindGroupInviteButtons(content.querySelector('#group-invites-list'), signal);
     const groups = globalThis.NyaitterClientInstance.groups;
     const joinedIds = new Set();
     await Promise.all([
@@ -512,7 +511,6 @@ export async function showGroupsScreen(showScreenFn = null) {
             pageSize: GROUP_INVITES_PAGE_SIZE,
             fetchPage: async (offset) => (await groups.getInvitesMine({ limit: GROUP_INVITES_PAGE_SIZE, offset })).invites,
             renderItem: renderGroupInviteItem,
-            onPage: (_, list) => bindGroupInviteButtons(list),
         }),
     ]);
 }
@@ -840,10 +838,22 @@ function renderRolesPanel(group) {
 
 const MEMBER_PAGE_SIZE = 50;
 
-function renderGroupMemberRow(entry, group) {
+function renderGroupMemberRows(items, group) {
     const roles = Array.isArray(group.roles) ? group.roles : [];
     const canAdmin = isGroupAdmin(group);
     const canBan = hasGroupPermission(group, 'ban');
+    const options = new Map();
+    const roleOptions = roleId => {
+        const id = String(roleId);
+        if (!options.has(id)) {
+            options.set(id, roles.map((role) => `<option value="${escapeHTML(String(role.id))}" ${String(role.id) === id ? 'selected' : ''}>${escapeHTML(roleDisplayName(role))}</option>`).join(''));
+        }
+        return options.get(id);
+    };
+    return items.map(entry => renderGroupMemberRow(entry, group, canAdmin, canBan, roleOptions)).join('');
+}
+
+function renderGroupMemberRow(entry, group, canAdmin, canBan, roleOptions) {
     const member = entry.membership || {};
     const user = entry.user || {};
     const owner = Number(member.user_id) === Number(group.owner_id);
@@ -861,7 +871,7 @@ function renderGroupMemberRow(entry, group) {
             </div>
         </div>
         <div class="nui-actions group-member-actions">
-            ${canAdmin && !owner ? `<select class="settings-select group-ui-role-select nui-input" data-member-role="${Number(member.user_id)}" aria-label="${t('group.member_role_aria', { name: memberName })}">${roles.map((role) => `<option value="${escapeHTML(String(role.id))}" ${String(role.id) === String(member.role_id) ? 'selected' : ''}>${escapeHTML(roleDisplayName(role))}</option>`).join('')}</select>` : ''}
+            ${canAdmin && !owner ? `<select class="settings-select group-ui-role-select nui-input" data-member-role="${Number(member.user_id)}" aria-label="${t('group.member_role_aria', { name: memberName })}">${roleOptions(member.role_id)}</select>` : ''}
             ${canBan && !owner ? `<button type="button" class="nui-button-danger settings-session-revoke-button" data-nui="button-danger" data-ban-member="${Number(member.user_id)}" aria-label="${t('group.member_ban_aria', { name: memberName })}">${t('group.ban_button')}</button>` : ''}
         </div>
     </article>`;
@@ -1156,7 +1166,7 @@ function bindGroupManageEvents(group, view) {
                 }, { signal });
                 return { items: data.members, hasMore: data.has_more, nextOffset: data.next_offset };
             },
-            renderItem: entry => renderGroupMemberRow(entry, group),
+            renderItems: items => renderGroupMemberRows(items, group),
             emptyText: query => t(query ? 'group.members_no_match' : 'group.members_none'),
             onState: ({ phase, loaded, query }) => {
                 const total = Number(group.member_count);

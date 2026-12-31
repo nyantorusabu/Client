@@ -1,28 +1,172 @@
 {
   "versions": [
     {
-      "commit": "9286199dbac7cfa723e6f771f68db239180b56b2",
-      "short": "9286199",
-      "date": "2026-12-31T13:20:36+09:00",
+      "commit": "1d4739438c045b8870b8e31119b9332a765c0dec",
+      "short": "1d47394",
+      "date": "2026-12-31T17:56:31Z",
+      "branch": "main",
+      "message": "プロフィールのメディア一覧の全件検索を省き、アクセスログをページ単位で描画",
+      "dist": "dist/eae1f94a712d67c0"
+    },
+    {
+      "commit": "b25bac431596f5b722a2d8edd246c1a7f35cb4b5",
+      "short": "b25bac4",
+      "date": "2026-12-31T17:27:19Z",
+      "branch": "main",
+      "message": "新着アイコンの投稿者探索を3人で止め、返信の接続線更新でDOM検索を削減",
+      "dist": "dist/0e8593a4a378a614"
+    },
+    {
+      "commit": "58dd01b21248202803a051b6c6e8878d7e9a5ff5",
+      "short": "58dd01b",
+      "date": "2026-12-31T16:57:45Z",
+      "branch": "main",
+      "message": "グループ招待のクリック処理を一覧に集約し、DM入力プレビューの走査を先頭240文字に限定",
+      "dist": "dist/fc3c8c0a6fe39f48"
+    },
+    {
+      "commit": "5e9b209d6d9480fc390d723faff92274706afff7",
+      "short": "5e9b209",
+      "date": "2026-12-31T16:26:48Z",
+      "branch": "main",
+      "message": "投稿の通知をまとめて既読にし、翻訳元の言語名表示で書式を再利用",
+      "dist": "dist/c967e06a3c60f859"
+    },
+    {
+      "commit": "8e7213c5ab154fae98721e18e9902b718555f1b1",
+      "short": "8e7213c",
+      "date": "2026-12-31T16:08:42Z",
+      "branch": "main",
+      "message": "通話とステージの参加者表示を再利用し、DMリアクションの重複処理を削減",
+      "dist": "dist/ec98aced8ca75df6"
+    },
+    {
+      "commit": "67a47225b4ce1c6768d8f27e03832b1c656106cc",
+      "short": "67a4722",
+      "date": "2026-12-31T15:56:27Z",
+      "branch": "main",
+      "message": "Hub絵文字の画像更新を変更セットに絞り、タグ候補の入力走査を短縮",
+      "dist": "dist/c588cc0164345adf"
+    },
+    {
+      "commit": "accd0a62154ab5e4e2ccd218d74f61928d5b8cb9",
+      "short": "accd0a6",
+      "date": "2026-12-31T12:28:13Z",
+      "branch": "main",
+      "message": "下書き要約の走査を短縮し、原文と翻訳の切り替えで表示要素を再利用",
+      "dist": "dist/2393b6411b19aea4"
+    },
+    {
+      "commit": "e8829951f429ca72e16fd3f49f801b2b92009a1a",
+      "short": "e882995",
+      "date": "2026-12-31T11:57:06Z",
+      "branch": "main",
+      "message": "プロフィールの同時取得をまとめ、リアクション追加と確定の重複走査を削減",
+      "dist": "dist/21014c56c5637a3e"
+    },
+    {
+      "commit": "92e449bf38c096e8ffe1dbad3c90f4712b6603b7",
+      "short": "92e449b",
+      "date": "2026-12-31T11:26:28Z",
+      "branch": "main",
+      "message": "投票表示の再構築を省き、絵文字パネルのスクロール時に変更されたタブだけを更新",
+      "dist": "dist/91af282cf990b77c"
+    },
+    {
+      "commit": "8929cb8e3ee18e3be92ef1f12a11f1d6842b5a45",
+      "short": "8929cb8",
+      "date": "2026-12-31T10:57:44Z",
+      "branch": "main",
+      "message": "リスト設定の保存応答で名前と公開状態を更新し、メンバー一覧の再取得を省略",
+      "dist": "dist/353263bc8c070ca6"
+    },
+    {
+      "commit": "0336b98962109793e7c8aeac9e43063e602d997e",
+      "short": "0336b98",
+      "date": "2026-12-31T10:27:22Z",
+      "branch": "main",
+      "message": "ブックマーク切替でタブを再利用し分析画面の数値書式を共有",
+      "dist": "dist/d7f0e7a533780ea5"
+    },
+    {
+      "commit": "a42ccdf6217d534aad6754ab8cf4626ff3f56195",
+      "short": "a42ccdf",
+      "date": "2026-12-31T06:26:44Z",
+      "branch": "main",
+      "message": "グループの役職選択肢とランキング履歴の表示文字列を再利用",
+      "dist": "dist/2e69fd2136c8adec"
+    },
+    {
+      "commit": "bde5dc40be270646c140419c08f36a2d4dcc4c55",
+      "short": "bde5dc4",
+      "date": "2026-12-31T05:55:52Z",
+      "branch": "main",
+      "message": "通知の再正規化を省き、信頼度履歴の日時書式を一覧単位で再利用",
+      "dist": "dist/7b9a1177c9bb3bc8"
+    },
+    {
+      "commit": "fd5b95106d934ab1226b23ff95f18a0127c37287",
+      "short": "fd5b951",
+      "date": "2026-12-31T05:28:19Z",
+      "branch": "main",
+      "message": "投稿の文字数計算とメンション解析で不要な走査と本文の再構築を削減",
+      "dist": "dist/f6c02d63677013d7"
+    },
+    {
+      "commit": "0e3e0808304a3bc9d79a5f30f7c4d15bfcca5d3d",
+      "short": "0e3e080",
+      "date": "2026-12-31T04:57:40Z",
+      "branch": "main",
+      "message": "添付画像URLを再利用し、アイコン位置の更新時にランクの再変換を省略",
+      "dist": "dist/ff1f6554150035be"
+    },
+    {
+      "commit": "ee97790cf938422d702694bd579236aaa0862748",
+      "short": "ee97790",
+      "date": "2026-12-31T13:19:47+09:00",
       "branch": "main",
       "message": "リストのメンバー追加とリンク経由の更新を改善し、公開済みの版を保持",
       "dist": "dist/e0dbd232bc510d16"
     },
     {
-      "commit": "fd1823cfe038318a0da743680d6c7596632ac2e2",
-      "short": "fd1823c",
-      "date": "2026-12-31T08:41:38+09:00",
+      "commit": "75aa9c3c163de698725c9dce96600033c1cd596f",
+      "short": "75aa9c3",
+      "date": "2026-12-31T08:42:23+09:00",
       "branch": "main",
-      "message": "最新の本流変更を取り込み、設定画面の再構成を反映してビルド",
+      "message": "設定画面を5カテゴリ・14項目の構成に整理し、旧カテゴリと重複設定を統合",
       "dist": "dist/887ad0f2ea2d90d7"
     },
     {
-      "commit": "96753450a5118b49f375df03c78100d3d034245c",
-      "short": "9675345",
-      "date": "2026-12-31T08:38:36+09:00",
+      "commit": "b401a2e37899ffa9e15ee1d4c7299942b7303d38",
+      "short": "b401a2e",
+      "date": "2026-12-30T23:37:16Z",
       "branch": "main",
-      "message": "設定画面を5カテゴリ・14項目の構成に整理し、旧カテゴリと重複設定を統合",
-      "dist": "dist/df5f332a53341aa2"
+      "message": "タグ候補の重複通信と非表示の右欄の取得を削減し、展開中のメニュー重複を修正",
+      "dist": "dist/18fffa5a23da7efa"
+    },
+    {
+      "commit": "3995c20154d350078e7498bd90a78e40aa03bdfb",
+      "short": "3995c20",
+      "date": "2026-12-30T23:34:02Z",
+      "branch": "main",
+      "message": "DM履歴の表示位置を再利用し、未読更新時のメニュー再描画を削減",
+      "dist": "dist/17f2216b7bd2d887"
+    },
+    {
+      "commit": "9c97a84a51369b35c0864e636bc5b6c4ae26062d",
+      "short": "9c97a84",
+      "date": "2026-12-30T23:26:51Z",
+      "branch": "main",
+      "message": "投稿件数の再描画と通知の重複確認を効率化",
+      "dist": "dist/7a4f532343396dbf"
+    },
+    {
+      "commit": "1fcbaa1ca2be673a3551a9f3980807f1946a7be7",
+      "short": "1fcbaa1",
+      "date": "2026-12-30T23:24:07Z",
+      "branch": "main",
+      "message": "スクロール位置の保存と復元を高速化し、同時起動の重複通信を削減",
+      "dist": "dist/b69b4e7ba20d17da"
     },
     {
       "commit": "a94dd64667ff394bfb058e024b7a5f0bfad8ea0d",
@@ -33,9 +177,9 @@
       "dist": "dist/5f8ff52b8660d9c7"
     },
     {
-      "commit": "d3481fa5864f065309b1db8b5cf4941204134459",
-      "short": "d3481fa",
-      "date": "2026-12-31T04:44:27+09:00",
+      "commit": "8f22319cf48df4fa8dbe8d9a8d0048cf1a5b116c",
+      "short": "8f22319",
+      "date": "2026-12-31T04:44:43+09:00",
       "branch": "main",
       "message": "エディタの添付と表の長押しで文字選択が割り込まないように修正",
       "dist": "dist/76b5468b726937b4"
@@ -57,8 +201,8 @@
       "dist": "dist/e5329789065385b9"
     },
     {
-      "commit": "3fd72a2853e8b794e1f79688763ee48f14efea39",
-      "short": "3fd72a2",
+      "commit": "7bd75de786a5a09df899c0d0c5a7365c57de0ed8",
+      "short": "7bd75de",
       "date": "2026-12-31T01:24:56+09:00",
       "branch": "main",
       "message": "Twemoji設定時にポスト本文の絵文字が変換されない不具合を修正",
@@ -225,8 +369,8 @@
       "dist": "dist/79d923a48ceb7319"
     },
     {
-      "commit": "3b83951d2d9baf37f48d6f352bbc1a9fa30bb575",
-      "short": "3b83951",
+      "commit": "db287934634a0469accd23f36f6b15804124419c",
+      "short": "db28793",
       "date": "2026-12-30T08:35:28+09:00",
       "branch": "main",
       "message": "アクセント塗りの文字とアイコンを明色に統一",
@@ -255,150 +399,6 @@
       "branch": "main",
       "message": "タイムライン再タップとPTRの差分更新を直し、低評価ポストの非表示・メニュー閉じ・NyaitterHub導線を修正",
       "dist": "dist/6c7ad933781d6171"
-    },
-    {
-      "commit": "d3c66656f50892fa408ba2105a246322451b207b",
-      "short": "d3c6665",
-      "date": "2026-12-30T00:28:38+09:00",
-      "branch": "main",
-      "message": "DMのメッセージメニューが開いた直後に消える不具合を修正",
-      "dist": "dist/c0771de224679ac4"
-    },
-    {
-      "commit": "eff323466f7f3d62069a069f14f9f9ca5cb0817d",
-      "short": "eff3234",
-      "date": "2026-12-29T23:49:32+09:00",
-      "branch": "main",
-      "message": "リクエスト画面のタブ・フィルター切替で画面全体を消さず一覧だけ差し替え、チップの折り返しと一覧の戻るボタンを解消する",
-      "dist": "dist/2c5b64c7d8a13c05"
-    },
-    {
-      "commit": "05ddc7218ef0b15b6bede3d3f49aa431032b7f89",
-      "short": "05ddc72",
-      "date": "2026-12-29T23:25:14+09:00",
-      "branch": "main",
-      "message": "ロゴを調整版v2に更新し、表示箇所ごとにclipPath IDを分離する",
-      "dist": "dist/68a0d380cc1cb3d5"
-    },
-    {
-      "commit": "848572a01698a2e13c97f7c9cec21fda014f98c0",
-      "short": "848572a",
-      "date": "2026-12-29T22:55:32+09:00",
-      "branch": "main",
-      "message": "NyaX Styleを廃止し、DMの画像拡大をメインUIへ統合、JSアニメをCSSへ移行し、モーダルの拡大と角丸を同時に動かす",
-      "dist": "dist/0451bd760408b22a"
-    },
-    {
-      "commit": "cd6e050c651003625d8a7225329f3d4f862e445b",
-      "short": "cd6e050",
-      "date": "2026-12-29T22:13:24+09:00",
-      "branch": "main",
-      "message": "デバッグ書き出しの版情報をGitのコミット表記に合わせる",
-      "dist": "dist/7efd562a5e6c65a4"
-    },
-    {
-      "commit": "d00f93ffe35db4cb909920e24e1571110b76c1e3",
-      "short": "d00f93f",
-      "date": "2026-12-29T22:08:10+09:00",
-      "branch": "main",
-      "message": "設定のクライアント画面をGitの版管理に刷新し、クライアントの版を追跡できるようにする",
-      "dist": "dist/2d00c07affcaf21b"
-    },
-    {
-      "commit": "21e8f05610b6aad2a6e66954a0fdf1fc89ab70f7",
-      "short": "21e8f05",
-      "date": "2026-12-29T21:45:46+09:00",
-      "branch": "main",
-      "message": "クライアントを軽量化し、DM新規作成ボタンの白アイコンと通話切断時の復帰導線を修正",
-      "dist": "dist/74b75a2e33368a54"
-    },
-    {
-      "commit": "ff62f8f7fd84c893b666ed5c68481ce2228c66df",
-      "short": "ff62f8f",
-      "date": "2026-12-29T11:25:14+09:00",
-      "branch": "main",
-      "message": "配信切替で古いビルドの遅延チャンクが欠けても自動で読み直し、画像拡大やメニューでエラー画面を出さないようにする",
-      "dist": "dist/8a84c63d6e656001"
-    },
-    {
-      "commit": "5928aa17493cd3a0a9cca046228a287c7046c4a7",
-      "short": "5928aa1",
-      "date": "2026-12-29T11:16:59+09:00",
-      "branch": "main",
-      "message": "ステージヘッダーの開催中ピルをライブ中は非表示にし、ホストカードを引き締まった横長比率に調整する",
-      "dist": "dist/f0fb550a5bd6c7e2"
-    },
-    {
-      "commit": "2830542051fa5e5b7f1bc0b02d0f0a4ecf3556af",
-      "short": "2830542",
-      "date": "2026-12-29T11:00:29+09:00",
-      "branch": "main",
-      "message": "メッセージ一覧を2行構成とフィルターメニューに刷新し、新規作成ボタンのコントラストを改善する",
-      "dist": "dist/e49f6e63dc280858"
-    },
-    {
-      "commit": "318726f4ee4760d853de63081e2c1c0cd8219e23",
-      "short": "318726f",
-      "date": "2026-12-29T10:55:53+09:00",
-      "branch": "main",
-      "message": "ステージ画面UIを徹底レビューに基づき再設計し、ホストカードの中心軸・リスナー空状態・下部バーの統一を整理する",
-      "dist": "dist/a1e8a5b6751cf929"
-    },
-    {
-      "commit": "305a23950296718996d93c8abc3c905d79e41024",
-      "short": "305a239",
-      "date": "2026-12-29T09:47:01+09:00",
-      "branch": "main",
-      "message": "ステージ画面を最小化できるようにしてミニプレイヤーを表示し、UIとコメント・通知の重なりを整理する",
-      "dist": "dist/4bf2556363aeb199"
-    },
-    {
-      "commit": "e7529d58a41cade1a6e0c1d7d88ded32719b797b",
-      "short": "e7529d5",
-      "date": "2026-12-29T09:07:53+09:00",
-      "branch": "main",
-      "message": "高度な検索で同じ種類の条件を複数追加できるようにする",
-      "dist": "dist/b619ec57d851947e"
-    },
-    {
-      "commit": "3facb1a72d6ce74e6779fe104e8441d63118db91",
-      "short": "3facb1a",
-      "date": "2026-12-29T09:05:23+09:00",
-      "branch": "main",
-      "message": "連携アプリの権限一覧にインポスターの管理を追加した",
-      "dist": "dist/197226cf56be5fb3"
-    },
-    {
-      "commit": "b78ab6903fa3a8ba960e47b289fff86719376302",
-      "short": "b78ab69",
-      "date": "2026-12-29T04:20:11+09:00",
-      "branch": "main",
-      "message": "ストレージ画面の使用箇所チップを小型化し、ファイル行のレイアウトを引き締める",
-      "dist": "dist/f2dc1347a0019d06"
-    },
-    {
-      "commit": "7a5a86cbed67adaff70181abddcc4045c141f9f7",
-      "short": "7a5a86c",
-      "date": "2026-12-29T03:59:07+09:00",
-      "branch": "main",
-      "message": "ストレージ画面をアプリ別タブと使用箇所ジャンプに対応させ、孤立ファイルの整理を追加",
-      "dist": "dist/0ba39ff6554ea8ba"
-    },
-    {
-      "commit": "7851b1f190d8dd54575fb9a7e3823efbcbb8ae3c",
-      "short": "7851b1f",
-      "date": "2026-12-29T03:37:47+09:00",
-      "branch": "main",
-      "message": "URLカードの高さ確保・スクロールアンカー補正・PTRとタブ再タップの差分表示を追加",
-      "dist": "dist/e3741ac2f2162fc9"
-    },
-    {
-      "commit": "650c07d41e1470631b4a3946c44b5aaeacc8f150",
-      "short": "650c07d",
-      "date": "2026-12-29T02:26:18+09:00",
-      "branch": "main",
-      "message": "Merge remote-tracking branch 'origin/main'",
-      "dist": "dist/bbdaba14e2dcd7d3"
     }
   ]
 }

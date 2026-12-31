@@ -118,6 +118,7 @@ async function openClient(t, hash, width = 390, engine = 'chromium') {
             if (method === 'PATCH') Object.assign(lists[1], data);
             json = { ...lists[1], member_count: members.size };
         }
+        if (api === '/lists/added/members/match') json = { member_ids: [...members] };
         if (api === '/lists/added/members') json = { member_ids: [...members] };
         if (api === '/lists/added/members/18') {
             if (method === 'PUT' || method === 'POST') members.add(18);
@@ -131,7 +132,7 @@ async function openClient(t, hash, width = 390, engine = 'chromium') {
             const days = Number(url.searchParams.get('days'));
             if (periods.has(days)) await periods.get(days);
             json = { totals: { impressions: days * 10, followers: 19 }, daily: [
-                { date: '2026-12-27', impressions: days, engagements: 3, follower_change: 2 },
+                { date: '2026-12-27', impressions: days, engagements: 3, engagement_rate: 0.12345, follower_change: 2 },
             ], top_posts: [{ post_id: 1, impressions: days }] };
         }
         return route.fulfill({ json });
@@ -203,11 +204,15 @@ for (const width of [390, 1440]) {
             else await page.mouse.click(point.x, point.y);
         };
 
+        const readingTab = await tab('Reading').elementHandle();
         await tab('Unfiled').click();
         await post.waitFor();
         assert.deepEqual(await visiblePosts.evaluateAll(nodes => nodes.map(node => node.dataset.postId)), ['1']);
         assert.ok(requests.some(({ api, method }) => api === '/bookmark-folders/unfiled/posts' && method === 'GET'));
+        assert.equal(await readingTab.getAttribute('aria-selected'), 'false');
         await tab('Reading').click();
+        assert.equal(await readingTab.evaluate(node => node.isConnected && node.getAttribute('aria-selected')), 'true');
+        assert.equal(await tab('Unfiled').getAttribute('aria-selected'), 'false');
         await visiblePosts.getByText('Saved post 2', { exact: true }).waitFor();
         assert.deepEqual(await visiblePosts.evaluateAll(nodes => nodes.map(node => node.dataset.postId)), ['2']);
 
@@ -322,9 +327,11 @@ test('More contains Lists and Analytics with distinct icons, and Lists supports 
     await page.keyboard.press('Escape');
     await page.locator('#mobile-sidebar-overlay').waitFor({ state: 'detached' });
 
-    await screen.getByRole('button', { name: 'Create list' }).click();
-    await answerDialog(page, 'Weekend');
     const header = page.locator('#page-header');
+    await header.getByRole('button', { name: 'Create list' }).click();
+    await screen.locator('.lists-name-editor input').fill('Weekend');
+    await screen.getByRole('button', { name: 'Create list' }).click();
+    await screen.getByRole('link', { name: 'Weekend' }).waitFor();
     const account = header.locator('#account-button');
     await account.waitFor();
     async function checkBackHeader() {
@@ -352,7 +359,7 @@ test('More contains Lists and Analytics with distinct icons, and Lists supports 
     }
 
     await pullToRefresh('/lists');
-    await screen.getByRole('button', { name: 'Find lists by user' }).click();
+    await header.getByRole('button', { name: 'Find lists by user' }).click();
     await page.getByRole('searchbox', { name: 'Search users' }).fill('author');
     await page.getByRole('dialog').getByRole('link', { name: /Author/ }).click();
     await page.waitForURL('**/#lists/user/18');
@@ -367,8 +374,8 @@ test('More contains Lists and Analytics with distinct icons, and Lists supports 
     await screen.getByRole('button', { name: 'More', exact: true }).click();
     await screen.getByText('Saved post 2', { exact: true }).waitFor();
 
-    await screen.getByRole('heading', { name: 'Weekend Private' }).waitFor();
-    assert.equal(await header.getByText('Weekend').count(), 0);
+    await header.getByText('Weekend', { exact: true }).waitFor();
+    await header.locator('.lists-private-mark').waitFor();
     await screen.getByRole('link', { name: 'Viewer @viewer#0017' }).waitFor();
     await screen.getByRole('link', { name: '0 Members' }).click();
     await page.waitForURL('**/#lists/added/members');
@@ -378,13 +385,13 @@ test('More contains Lists and Analytics with distinct icons, and Lists supports 
     await screen.getByRole('link', { name: 'Edit list' }).click();
     await page.waitForURL('**/#lists/added/manage');
     await checkBackHeader();
-    await screen.getByRole('button', { name: 'Rename' }).waitFor();
+    const nameInput = screen.locator('.lists-name-editor input');
     assert.equal(await screen.locator('.post').count(), 0);
-    await screen.getByText('Weekend', { exact: true }).waitFor();
+    assert.equal(await nameInput.inputValue(), 'Weekend');
     const privacy = screen.getByRole('switch', { name: 'Private' });
     assert.equal(await privacy.isChecked(), true);
     await screen.locator('.lists-setting-toggle').click();
-    await header.locator('.lists-privacy-badge').filter({ hasText: /^Public$/ }).waitFor();
+    await header.locator('.lists-private-mark').waitFor({ state: 'detached' });
     assert.equal(await screen.getByRole('switch', { name: 'Private' }).isChecked(), false);
     await screen.getByRole('button', { name: 'Delete list' }).waitFor();
     await screen.getByRole('button', { name: 'Add member' }).click();
@@ -486,6 +493,7 @@ test('Analytics renders daily metrics and ignores an older period response', { s
     await response;
     assert.equal(await screen.getByText('70', { exact: true }).isVisible(), false);
     await screen.locator('summary').click();
+    assert.deepEqual(await screen.locator('.analytics-daily-item dd').allTextContents(), ['28', '3', '12.35%', '2']);
     await screen.getByText('Follower change', { exact: true }).first().waitFor();
     await screen.getByRole('link', { name: 'Saved post 1' }).waitFor();
     assert.deepEqual(errors, []);
@@ -628,8 +636,20 @@ for (const width of [390, 1440]) {
         await page.keyboard.press('Escape');
         await draft.waitFor({ state: 'hidden' });
         assert.ok(await submit.evaluate(button => button === document.activeElement));
+        await page.evaluate(() => {
+            const key = 'nyaitter-composer-drafts:17';
+            const drafts = JSON.parse(localStorage.getItem(key));
+            drafts.unshift(
+                { id: 'first', content: '\n[attach=abc /]\n  Preview  \nHidden line' },
+                { id: 'second', content: '[attach=def /]', files: [{ name: 'image.png' }] },
+            );
+            localStorage.setItem(key, JSON.stringify(drafts));
+        });
         await submit.press('Shift+F10');
-        await draft.click();
+        const summaries = draft.locator('.post-drafts-menu-summary');
+        await summaries.first().waitFor();
+        assert.deepEqual(await summaries.allTextContents(), ['Preview', 'image.png', 'Draft to restore']);
+        await summaries.last().click();
         await page.waitForFunction(() => {
             const el = document.querySelector('#main-screen #post-content');
             return (el?.value ?? el?.textContent ?? '').includes('Draft to restore');

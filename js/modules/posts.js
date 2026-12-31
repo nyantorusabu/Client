@@ -1,3 +1,4 @@
+import { createDetailedTimestampFormatter } from '../utils/detailedTimestamp.js';
 import { isPlainRepost } from '../utils/postIdentity.js';
 import { syncRepostButton } from './postRepostPending.js';
 import { isUserId } from '../utils/userIds.js';
@@ -39,7 +40,6 @@ import {
     getSafeHttpUrl,
     getUserDisplayId,
     formatPostTimestamp,
-    formatDetailedPostTimestamp,
     formatScheduledTimestamp,
     appendUrlCard,
     showLoginGuidance,
@@ -695,7 +695,7 @@ export async function renderPost(post, author, options = {}) {
     const postScheduledAt = post.scheduled_at || post.scheduledAt || null;
     if (detailTimestamp && !isNested) {
         // 詳細の注目ポストは時刻をヘッダーから本文左下へ移し、詳細表記にする。
-        postTime.textContent = formatDetailedPostTimestamp(postScheduledAt || post.created_at);
+        postTime.textContent = createDetailedTimestampFormatter()(postScheduledAt || post.created_at);
         postTime.classList.add('post-detail-time');
         postMain.insertBefore(postTime, actionsDiv);
     } else {
@@ -821,11 +821,13 @@ export async function renderPost(post, author, options = {}) {
     const postAttachments = Array.isArray(post.attachments) ? post.attachments : [];
     const attachmentsById = postAttachments.length > 0 ? new Map() : null;
     const allImageUrls = [];
+    const attachmentImageUrls = postAttachments.length > 0 ? new Map() : null;
     const imageIndexById = postAttachments.length > 0 ? new Map() : null;
     for (const attachment of postAttachments) {
         attachmentsById.set(String(attachment.id), attachment);
         if (attachment.type !== 'image') continue;
         const imageUrl = getSafeHttpUrl(globalThis.NyaitterClientConfig.attachmentFileUrl(attachment.key));
+        attachmentImageUrls.set(attachment, imageUrl);
         if (!imageUrl) continue;
         imageIndexById.set(String(attachment.id), allImageUrls.length);
         allImageUrls.push(imageUrl);
@@ -844,7 +846,7 @@ export async function renderPost(post, author, options = {}) {
         if (attachmentsModule) {
             buildPostAttachmentItem = (attachment) => attachmentsModule.buildPostAttachmentItem(
                 attachment,
-                { post, readOnly, imageIndexById, allImageUrls, renderPostPoll },
+                { post, readOnly, imageIndexById, allImageUrls, attachmentImageUrls, renderPostPoll },
             );
         }
     }
