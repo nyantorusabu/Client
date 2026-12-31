@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "9585ce9649029f4bfb689ce999bebe4a3c975491",
+      "short": "9585ce9",
+      "date": "2027-01-01T04:06:56+09:00",
+      "branch": "main",
+      "message": "設定画面を6カテゴリ・29項目に組み直し、設定の混在を解消",
+      "dist": "dist/3d537c44794e7dbc"
+    },
+    {
       "commit": "1d4739438c045b8870b8e31119b9332a765c0dec",
       "short": "1d47394",
       "date": "2026-12-31T17:56:31Z",
@@ -391,14 +399,6 @@
       "branch": "main",
       "message": "翻訳不要の通信を省き、画面外のURLカード取得を遅延",
       "dist": "dist/b926d5f69bead55e"
-    },
-    {
-      "commit": "b03124e03bd3867de6cef8e87ad8224ed4d24e05",
-      "short": "b03124e",
-      "date": "2026-12-30T06:02:54+09:00",
-      "branch": "main",
-      "message": "予約システムユーザーIDのプロフィールと履歴投稿参照に対応",
-      "dist": "dist/12591028e149705c"
     }
   ]
 }
