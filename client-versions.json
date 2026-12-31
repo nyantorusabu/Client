@@ -1,6 +1,14 @@
 {
   "versions": [
     {
+      "commit": "9286199dbac7cfa723e6f771f68db239180b56b2",
+      "short": "9286199",
+      "date": "2026-12-31T13:20:36+09:00",
+      "branch": "main",
+      "message": "リストのメンバー追加とリンク経由の更新を改善し、公開済みの版を保持",
+      "dist": "dist/e0dbd232bc510d16"
+    },
+    {
       "commit": "fd1823cfe038318a0da743680d6c7596632ac2e2",
       "short": "fd1823c",
       "date": "2026-12-31T08:41:38+09:00",
@@ -391,14 +399,6 @@
       "branch": "main",
       "message": "Merge remote-tracking branch 'origin/main'",
       "dist": "dist/bbdaba14e2dcd7d3"
-    },
-    {
-      "commit": "5447cb2d9e356b88ae34992f2c5ee2bd116420bd",
-      "short": "5447cb2",
-      "date": "2026-12-29T02:25:47+09:00",
-      "branch": "main",
-      "message": "高度な検索を追加式フィルターとボトムシートUIへ刷新",
-      "dist": "dist/e9feb5f4d2cb9bde"
     }
   ]
 }
