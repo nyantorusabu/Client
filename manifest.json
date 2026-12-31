@@ -5,8 +5,8 @@
   "author": "NyaitterTeam",
   "creator": "NyaitterTeam",
   "repository": "https://github.com/Nyaitter/Client",
-  "api_url": "/server",
-  "client_nap": "Nyaitter/Client",
+  "api_url": "https://api.nyaitter.jp/",
+  "client_nap": "nyantorusabu/Client",
   "default_language": "ja",
   "language_packs": {
     "ja": "/langs/ja.json",
@@ -29,5 +29,6 @@
     "provider": "adsense",
     "client": "",
     "slot": ""
-  }
+  },
+  "x_embed_bridge_url": "https://cdn.nyaitter.jp/nyantorusabu/Client/latest/x-embed/"
 }
