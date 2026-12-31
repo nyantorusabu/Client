@@ -129,12 +129,20 @@
       "dist": "dist/e0dbd232bc510d16"
     },
     {
-      "commit": "75aa9c3c163de698725c9dce96600033c1cd596f",
-      "short": "75aa9c3",
-      "date": "2026-12-31T08:42:23+09:00",
+      "commit": "fd1823cfe038318a0da743680d6c7596632ac2e2",
+      "short": "fd1823c",
+      "date": "2026-12-31T08:41:38+09:00",
+      "branch": "main",
+      "message": "最新の本流変更を取り込み、設定画面の再構成を反映してビルド",
+      "dist": "dist/887ad0f2ea2d90d7"
+    },
+    {
+      "commit": "96753450a5118b49f375df03c78100d3d034245c",
+      "short": "9675345",
+      "date": "2026-12-31T08:38:36+09:00",
       "branch": "main",
       "message": "設定画面を5カテゴリ・14項目の構成に整理し、旧カテゴリと重複設定を統合",
-      "dist": "dist/887ad0f2ea2d90d7"
+      "dist": "dist/df5f332a53341aa2"
     },
     {
       "commit": "b401a2e37899ffa9e15ee1d4c7299942b7303d38",
@@ -177,9 +185,9 @@
       "dist": "dist/5f8ff52b8660d9c7"
     },
     {
-      "commit": "8f22319cf48df4fa8dbe8d9a8d0048cf1a5b116c",
-      "short": "8f22319",
-      "date": "2026-12-31T04:44:43+09:00",
+      "commit": "d3481fa5864f065309b1db8b5cf4941204134459",
+      "short": "d3481fa",
+      "date": "2026-12-31T04:44:27+09:00",
       "branch": "main",
       "message": "エディタの添付と表の長押しで文字選択が割り込まないように修正",
       "dist": "dist/76b5468b726937b4"
@@ -201,8 +209,8 @@
       "dist": "dist/e5329789065385b9"
     },
     {
-      "commit": "7bd75de786a5a09df899c0d0c5a7365c57de0ed8",
-      "short": "7bd75de",
+      "commit": "3fd72a2853e8b794e1f79688763ee48f14efea39",
+      "short": "3fd72a2",
       "date": "2026-12-31T01:24:56+09:00",
       "branch": "main",
       "message": "Twemoji設定時にポスト本文の絵文字が変換されない不具合を修正",
@@ -369,8 +377,8 @@
       "dist": "dist/79d923a48ceb7319"
     },
     {
-      "commit": "db287934634a0469accd23f36f6b15804124419c",
-      "short": "db28793",
+      "commit": "3b83951d2d9baf37f48d6f352bbc1a9fa30bb575",
+      "short": "3b83951",
       "date": "2026-12-30T08:35:28+09:00",
       "branch": "main",
       "message": "アクセント塗りの文字とアイコンを明色に統一",
@@ -391,14 +399,6 @@
       "branch": "main",
       "message": "予約システムユーザーIDのプロフィールと履歴投稿参照に対応",
       "dist": "dist/12591028e149705c"
-    },
-    {
-      "commit": "19215c40b17656ab7893ef6c2ed030d81b49207a",
-      "short": "19215c4",
-      "date": "2026-12-30T01:11:54+09:00",
-      "branch": "main",
-      "message": "タイムライン再タップとPTRの差分更新を直し、低評価ポストの非表示・メニュー閉じ・NyaitterHub導線を修正",
-      "dist": "dist/6c7ad933781d6171"
     }
   ]
 }
