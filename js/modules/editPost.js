@@ -137,37 +137,6 @@ export async function openEditPostModal(postId, onSaved = null) {
             return html;
         };
 
-        const updatePreview = () => {
-            const container = DOM.editPostModalContent.querySelector('.file-preview-container');
-            if (container) {
-                container.innerHTML = renderAttachments();
-                setupAttachTrayDrag(container, {
-                    getEditor: () => editPostEditor,
-                    resolveDragItem: (itemEl) => {
-                        const id = itemEl.dataset.attachId || '';
-                        const attachment = currentAttachments.find(
-                            (a) => String(a.id) === id && !filesToDelete.has(String(a.id)),
-                        );
-                        if (attachment) return { kind: 'existing', attachment, source: DOM.editPostModalContent };
-                        const file = filesToAdd.find((entry) => entry._attachId === id);
-                        return file ? { kind: 'new', file, source: DOM.editPostModalContent } : null;
-                    },
-                    commitOrder: (orderedIds) => {
-                        const known = new Set(attachmentOrder);
-                        const next = orderedIds.filter((id) => known.has(id));
-                        for (const id of attachmentOrder) {
-                            if (!next.includes(id)) next.push(id);
-                        }
-                        attachmentOrder = next;
-                        updatePreview();
-                    },
-                    restoreOrder: () => updatePreview(),
-                });
-            }
-            const editorEl = DOM.editPostModalContent.querySelector('#edit-post-textarea');
-            if (editorEl) syncAttachTray(DOM.editPostModalContent, editorEl);
-        };
-
         DOM.editPostModalContent.innerHTML = `
             <div class="post-form">
                 <img ${userAvatarAttributes(getCurrentUser())} class="user-icon nui-avatar" alt="your icon">
@@ -177,17 +146,25 @@ export async function openEditPostModal(postId, onSaved = null) {
                     <div class="file-preview-container">${renderAttachments()}</div>
                     <div class="post-form-actions post-composer-actions">
                         <div class="post-form-tools-row">
-                            <button type="button" class="attachment-button" title="${t('post.add_file')}" aria-label="${t('post.add_file')}">${ICONS.attachment}</button>
-                            <button type="button" class="emoji-pic-button" title="${t('composer.emoji')}" aria-label="${t('composer.emoji')}">${ICONS.emoji}</button>
-                            <button type="button" class="post-tool-btn post-options-button" title="${t('composer.options')}" aria-label="${t('composer.options')}" aria-expanded="false">${ICONS.more}</button>
+                            <div class="post-edit-tools">
+                                <div class="post-tool-subgroup post-insert-tools">
+                                    <button type="button" class="attachment-button" title="${t('post.add_file')}" aria-label="${t('post.add_file')}">${ICONS.attachment}</button>
+                                    <button type="button" class="emoji-pic-button" title="${t('composer.emoji')}" aria-label="${t('composer.emoji')}">${ICONS.emoji}</button>
+                                </div>
+                                <div class="post-tool-subgroup post-editor-mode-tools"></div>
+                            </div>
+                            <div class="post-tools-group post-tools-right-start post-composer-options" role="group" aria-label="${t('composer.options')}">
+                                <div class="post-tool-subgroup post-audience-tools">
+                                    <button type="button" class="post-tool-btn post-lock-button ${post.lock ? 'active' : ''}" title="${post.lock ? t('composer.private') : t('group.visibility.open')}" aria-label="${post.lock ? t('composer.private') : t('group.visibility.open')}" aria-pressed="${post.lock ? 'true' : 'false'}">${ICONS.lock}</button>
+                                    ${!isReply ? `<button type="button" class="post-tool-btn post-reply-control-button" title="${t('composer.reply_control.everyone')}" aria-label="${t('composer.reply_control.everyone')}" aria-haspopup="menu" aria-expanded="false">${ICONS.reply_control}</button>` : ''}
+                                </div>
+                                <div class="post-tool-subgroup post-attribute-tools">
+                                    <button type="button" class="post-tool-btn post-mask-button ${post.mask ? 'active' : ''}" title="${t('post.mask_title')}" aria-label="${t('post.mask_title')}" aria-haspopup="menu" aria-expanded="false">${ICONS.mask}</button>
+                                </div>
+                            </div>
                         </div>
                         <div class="post-form-submit-row">
                             <button id="update-post-button" class="nui-button" data-nui="button">${t('common.save')}</button>
-                        </div>
-                        <div class="post-tools-group post-composer-options hidden" role="group" aria-label="${t('composer.options')}">
-                            <button type="button" class="post-tool-btn post-lock-button ${post.lock ? 'active' : ''}" title="${post.lock ? t('composer.private') : t('group.visibility.open')}" aria-label="${post.lock ? t('composer.private') : t('group.visibility.open')}" aria-pressed="${post.lock ? 'true' : 'false'}">${ICONS.lock}</button>
-                            <button type="button" class="post-tool-btn post-mask-button ${post.mask ? 'active' : ''}" title="${t('post.mask_title')}" aria-label="${t('post.mask_title')}" aria-haspopup="menu" aria-expanded="false">${ICONS.mask}</button>
-                            ${!isReply ? `<button type="button" class="post-tool-btn post-reply-control-button" title="${t('composer.reply_control.everyone')}" aria-label="${t('composer.reply_control.everyone')}" aria-haspopup="menu" aria-expanded="false">${ICONS.reply_control}</button>` : ''}
                         </div>
                         <input type="file" id="edit-file-input" class="hidden" multiple>
                         <div id="emoji-picker" class="hidden"></div>
@@ -247,6 +224,12 @@ export async function openEditPostModal(postId, onSaved = null) {
         await loadMarkdownEditor();
         let editPostEditor = DOM.editPostModalContent.querySelector('#edit-post-textarea');
         editPostEditor = attachMarkdownContentEditor(editPostEditor) || editPostEditor;
+
+        const attachmentTray = DOM.editPostModalContent.querySelector('.file-preview-container');
+        const updatePreview = () => {
+            attachmentTray.innerHTML = renderAttachments();
+            if (editPostEditor) syncAttachTray(DOM.editPostModalContent, editPostEditor);
+        };
         setupMarkdownEditorPreviewButton(DOM.editPostModalContent, editPostEditor);
         if (editPostEditor) {
             editPostEditor.dataset.explicitUrlAttachments = String(original.explicit);
@@ -357,13 +340,34 @@ export async function openEditPostModal(postId, onSaved = null) {
                 // 本文の外へ持ち出したアタッチメントは、トレイの上で離したら本文から外す。
                 const { id, clientX, clientY } = event.detail || {};
                 if (!id) return;
-                const tray = DOM.editPostModalContent.querySelector('.file-preview-container');
-                const rect = tray?.getBoundingClientRect();
-                if (!rect || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
+                const rect = attachmentTray.getBoundingClientRect();
+                if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return;
                 removeAttachElements(editPostEditor, id);
                 updatePreview();
             });
-            updatePreview();
+            setupAttachTrayDrag(attachmentTray, {
+                getEditor: () => editPostEditor,
+                resolveDragItem: (itemEl) => {
+                    const id = itemEl.dataset.attachId || '';
+                    const attachment = currentAttachments.find(
+                        (a) => String(a.id) === id && !filesToDelete.has(String(a.id)),
+                    );
+                    if (attachment) return { kind: 'existing', attachment, source: DOM.editPostModalContent };
+                    const file = filesToAdd.find((entry) => entry._attachId === id);
+                    return file ? { kind: 'new', file, source: DOM.editPostModalContent } : null;
+                },
+                commitOrder: (orderedIds) => {
+                    const known = new Set(attachmentOrder);
+                    const next = orderedIds.filter((id) => known.has(id));
+                    for (const id of attachmentOrder) {
+                        if (!next.includes(id)) next.push(id);
+                    }
+                    attachmentOrder = next;
+                    updatePreview();
+                },
+                restoreOrder: () => updatePreview(),
+            });
+            syncAttachTray(DOM.editPostModalContent, editPostEditor);
         }
         DOM.editPostModalContent.querySelector('.post-reply-control-button')?.addEventListener('click', () => {
             togglePostReplyControlMenu(DOM.editPostModalContent);
@@ -401,7 +405,7 @@ export async function openEditPostModal(postId, onSaved = null) {
             updatePreview();
         };
 
-        DOM.editPostModalContent.querySelector('.file-preview-container').onclick = (e) => {
+        attachmentTray.onclick = (e) => {
             if (attachTrayClickSuppressed()) return;
             const item = e.target.closest?.('.file-preview-item');
             if (!item) return;
@@ -449,7 +453,7 @@ export async function openEditPostModal(postId, onSaved = null) {
             });
         };
 
-        DOM.editPostModalContent.querySelector('.file-preview-container').ondragstart = (e) => {
+        attachmentTray.ondragstart = (e) => {
             const item = e.target.closest?.('.file-preview-item');
             if (!item) return;
             const id = item.dataset.attachId || '';

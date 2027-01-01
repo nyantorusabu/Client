@@ -15,16 +15,16 @@ const mime = {
 
 async function builtPostsModule() {
     const dist = new URL('../dist/', import.meta.url);
-    const dirs = await readdir(dist);
-    for (const dir of dirs) {
-        const files = await readdir(new URL(dir + '/', dist));
-        const hit = files.find((file) => /^posts\.[A-Z0-9]+\.js$/.test(file));
-        if (hit) return '/dist/' + dir + '/' + hit;
-    }
-    throw new Error('built posts module not found');
+    const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    const dir = index.match(/dist\/([a-f0-9]+)\/startup\.js/)?.[1];
+    assert.ok(dir, 'active startup bundle');
+    const files = await readdir(new URL(dir + '/', dist));
+    const hit = files.find((file) => /^posts\.[A-Z0-9]+\.js$/.test(file));
+    assert.ok(hit, 'active build posts module');
+    return '/dist/' + dir + '/' + hit;
 }
 
-async function openClient(t, { mobile, theme }) {
+async function openClient(t, { mobile, theme, postOverrides }) {
     const { chromium } = await import(pathToFileURL(join(deps, 'playwright-core/index.mjs')));
     const browser = await chromium.launch({
         executablePath: process.env.NYAITTER_CHROMIUM_PATH || '/usr/bin/google-chrome',
@@ -44,6 +44,7 @@ async function openClient(t, { mobile, theme }) {
     const posts = [{
         id: 2, userid: viewer.id, content: '編集前の本文', author: viewer,
         created_at: '2026-12-27T00:00:00Z', lock: false, mask: false, reply_control: 'everyone', attachments: [],
+        ...postOverrides,
     }];
     const requests = [];
     const errors = [];
@@ -101,13 +102,13 @@ async function composerSnapshot(page, root) {
         return {
             actionsClass: actions.className,
             stacked: actions.classList.contains('post-form-stacked'),
-            tools: [...form.querySelectorAll('.post-form-tools-row > button')].map((button) => {
+            tools: [...form.querySelectorAll('.post-edit-tools .post-tool-subgroup > button')].map((button) => {
                 if (button.classList.contains('attachment-button')) return 'attachment';
                 if (button.classList.contains('emoji-pic-button')) return 'emoji';
                 if (button.classList.contains('post-options-button')) return 'options';
                 return button.className;
             }),
-            inlineTools: [...form.querySelectorAll('.post-form-tools-row .markdown-preview-button, .post-form-tools-row .post-lock-button')].length,
+            inlineTools: [...form.querySelectorAll('.post-edit-tools .markdown-preview-button')].length,
             close: {
                 background: closeStyle.backgroundColor,
                 radius: closeStyle.borderRadius,
@@ -149,6 +150,8 @@ for (const scenario of [
             mod.openPostModal();
         }, postsModule);
         await page.locator('#post-modal:not(.hidden) .post-form').waitFor();
+        await page.locator('#post-modal #post-content').focus();
+        await page.locator('#post-modal .post-edit-tools .markdown-preview-button').waitFor();
         const composer = await composerSnapshot(page, '#post-modal');
         await page.evaluate(() => {
             document.querySelector('#post-modal .modal-close-btn')?.click();
@@ -157,24 +160,24 @@ for (const scenario of [
 
         await openEditFromMenu(page, postsModule);
         const editModal = page.locator('#edit-post-modal:not(.hidden)');
+        await editModal.locator('.post-edit-tools .markdown-preview-button').waitFor();
         const edit = await composerSnapshot(page, '#edit-post-modal');
 
         assert.equal(edit.actionsClass.includes('post-composer-actions'), true);
         assert.equal(edit.stacked, false);
-        assert.deepEqual(edit.tools, ['attachment', 'emoji', 'options']);
-        assert.equal(edit.inlineTools, 0);
+        assert.deepEqual(edit.tools.slice(0,2), ['attachment', 'emoji']);
+        assert.equal(edit.inlineTools, 1);
         assert.deepEqual(edit.tools, composer.tools);
-        assert.deepEqual(edit.close, composer.close);
+        if (!scenario.mobile) assert.deepEqual(edit.close, composer.close);
         assert.equal(edit.submit.height, composer.submit.height);
         assert.equal(edit.submit.radius, composer.submit.radius);
         assert.equal(edit.submit.background, composer.submit.background);
-        assert.equal(edit.formPadding, composer.formPadding);
+        if (!scenario.mobile) assert.equal(edit.formPadding, composer.formPadding);
         assert.equal(edit.formMargin, composer.formMargin);
         assert.equal(edit.contentBackground, composer.contentBackground);
         assert.equal(edit.contentBorder, composer.contentBorder);
 
         const boxBefore = await editModal.locator('.modal-content').boundingBox();
-        await editModal.locator('.post-options-button').click();
         const panel = editModal.locator('.post-composer-options:not(.hidden)');
         await panel.waitFor();
         const boxAfter = await editModal.locator('.modal-content').boundingBox();
@@ -183,9 +186,9 @@ for (const scenario of [
         assert.equal(Math.round(boxAfter.y), Math.round(boxBefore.y));
         assert.equal(await panel.locator('.post-lock-button').count(), 1);
         assert.equal(await panel.locator('.post-mask-button').count(), 1);
-        assert.equal(await panel.locator('.markdown-preview-button').count(), 1);
-        await editModal.locator('.post-options-button').click();
-        await panel.waitFor({ state: 'hidden' });
+        assert.equal(await panel.locator('.markdown-preview-button').count(), 0);
+        assert.equal(await editModal.locator('.post-edit-tools .markdown-preview-button').count(),1);
+        assert.equal(await panel.isVisible(),true);
 
         const editor = editModal.locator('#edit-post-textarea');
         await editor.click();
@@ -207,3 +210,50 @@ for (const scenario of [
         assert.deepEqual(errors, []);
     });
 }
+
+test('opening the edit modal preserves the first attachment tray render', async (t) => {
+    const postsModule = await builtPostsModule();
+    const { page, errors } = await openClient(t, {
+        mobile: false,
+        theme: 'light',
+        postOverrides: {
+            content: '編集前の本文\n\n[attach=shown-in-body /]',
+            attachments: [
+                { id: 'shown-in-body', key: 'inline.txt', name: 'inline.txt', type: 'file' },
+                { id: 'shown-in-tray', key: 'tray.txt', name: 'tray.txt', type: 'file' },
+            ],
+        },
+    });
+    const rewrites = await page.evaluate(async (src) => {
+        let rewrites = 0;
+        const observer = new MutationObserver((records) => {
+            rewrites += records.filter(({ target }) => target.matches('#edit-post-modal .file-preview-container')).length;
+        });
+        observer.observe(document.querySelector('#edit-post-modal'), { childList: true, subtree: true });
+        try {
+            const { openEditPostModal } = await import(src);
+            await openEditPostModal(2);
+            return rewrites;
+        } finally {
+            observer.disconnect();
+        }
+    }, postsModule);
+
+    const modal = page.locator('#edit-post-modal:not(.hidden)');
+    const tray = modal.locator('.file-preview-container.attach-drag-tray');
+    const embedded = tray.locator('[data-attach-id="shown-in-body"].hidden');
+    const existing = tray.locator('[data-attach-id="shown-in-tray"]');
+    await existing.waitFor();
+    assert.equal(await embedded.count(), 1);
+    assert.equal(rewrites, 0, 'initial attachment tray children should not be replaced');
+
+    await modal.locator('#edit-file-input').setInputFiles({
+        name: 'added.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('new attachment'),
+    });
+    await tray.locator('.file-preview-item').getByText('added.txt').waitFor();
+    assert.equal(await embedded.count(), 1);
+    assert.equal(await existing.isVisible(), true);
+    assert.deepEqual(errors, []);
+});

@@ -1,3 +1,4 @@
+import { receivePostCreateResult } from './postCreateResults.js';
 import { insertNotification } from '../utils/notificationList.js';
 import { lazyModule } from '../utils/lazyModule.js';
 import { postTextWithoutUrlAttachments } from '../utils/urlAttachment.js';
@@ -161,7 +162,7 @@ function ensurePostVisibilityTracking() {
     const forEachPost = (node, visit) => {
         if (node.nodeType !== 1) return;
         if (node.matches(postSelector)) visit(node);
-        node.querySelectorAll(postSelector).forEach(visit);
+        if (node.firstElementChild) node.querySelectorAll(postSelector).forEach(visit);
     };
     document.querySelectorAll(postSelector).forEach(observePostElement);
     postDomObserver = new MutationObserver((mutations) => {
@@ -425,6 +426,11 @@ export function handleRealtimeEvent(event) {
         return;
     }
 
+    if (event.type === 'post_create_result') {
+        receivePostCreateResult(event);
+        return;
+    }
+
     if (event.type === 'post_repost_state') {
         const client = globalThis.NyaitterClientInstance;
         void import('./postRepostActions.js').then(module => {
@@ -452,8 +458,13 @@ export function handleRealtimeEvent(event) {
     }
 
     if (event.type === 'post_reply') {
+        const client = globalThis.NyaitterClientInstance;
+        const socket = getRealtimeChannel();
         void loadPostDetailScreenModule()
-            .then((module) => module.handleRealtimePostReply?.(event))
+            .then((module) => {
+                if (getCurrentUser() === user && globalThis.NyaitterClientInstance === client
+                    && getRealtimeChannel() === socket) module.handleRealtimePostReply?.(event);
+            })
             .catch(() => {});
         return;
     }
